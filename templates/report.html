@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Feedback Report — {{ interview.category }}{% endblock %}
+
+{% block content %}
+{% set summary = interview.summary %}
+{% set nv = summary.get('nonverbal_summary', {}) %}
+
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Module 6 &bull; Personalized Feedback Report</span>
+    <h1>{{ interview.category }} Report</h1>
+    <p>
+      Completed {{ interview.completed_at or interview.started_at }} &bull;
+      Mode: <strong>{{ interview.mode }}</strong> &bull;
+      Questions Answered: <strong>{{ summary.get('answered_count', answers|length) }} / {{ summary.get('total_questions', answers|length) }}</strong>
+    </p>
+  </div>
+  <div class="hero-actions">
+    <a href="{{ url_for('setup_page') }}" class="btn btn-primary">Practice Again</a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <div class="stat-card">
+    <span class="stat-label">Overall Performance Score</span>
+    <span class="stat-value">{{ interview.overall_score }} / 100</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Verbal Communication Score</span>
+    <span class="stat-value">{{ interview.verbal_score }} / 100</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Non-Verbal Indicators Score</span>
+    <span class="stat-value">
+      {% if summary.get('has_nonverbal') %}
+        {{ interview.nonverbal_score }} / 100
+      {% else %}
+        N/A (Cam Off)
+      {% endif %}
+    </span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Average Speaking Pace</span>
+    <span class="stat-value">
+      {% if summary.get('avg_wpm', 0) > 0 %}
+        {{ summary.get('avg_wpm') }} WPM
+      {% else %}
+        Typed / Untimed
+      {% endif %}
+    </span>
+  </div>
+</section>
+
+<section class="report-grid-two">
+  <article class="card">
+    <h2>Non-Verbal Communication Indicators</h2>
+    <p class="hint">Engine: {{ nv.get('engine', 'N/A') }} ({{ nv.get('mode', interview.mode) }})</p>
+    <div class="nv-live-grid" style="margin-block: 1rem;">
+      <div class="nv-chip">
+        <span>Face Visibility</span>
+        <strong>{{ nv.get('face_visibility_pct', 0) }}%</strong>
+      </div>
+      <div class="nv-chip">
+        <span>Facing Camera</span>
+        <strong>{{ nv.get('facing_camera_pct', 0) }}%</strong>
+      </div>
+      <div class="nv-chip">
+        <span>Head Position</span>
+        <strong>{{ nv.get('head_position', 'Not measured') }}</strong>
+      </div>
+      <div class="nv-chip">
+        <span>Basic Posture</span>
+        <strong>{{ nv.get('posture_status', 'Not measured') }}</strong>
+      </div>
+    </div>
+    <p class="disclaimer-note">{{ nv.get('disclaimer', 'Measures visible camera framing and posture indicators only—not actual emotions or internal confidence.') }}</p>
+  </article>
+
+  <article class="card">
+    <h2>Score Breakdown Chart</h2>
+    <div class="chart-box" style="block-size: 250px;">
+      <canvas id="reportBreakdownChart" aria-label="Verbal and non-verbal score breakdown chart"></canvas>
+    </div>
+    <p id="report-chart-fallback" class="hint" hidden>Chart library could not load; numeric metrics are shown above.</p>
+  </article>
+</section>
+
+<section class="report-grid-two">
+  <article class="card">
+    <h2>Strengths</h2>
+    <ul class="bullet-list">
+      {% for item in summary.get('strengths', []) %}
+        <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  <article class="card">
+    <h2>Areas for Improvement</h2>
+    <ul class="bullet-list">
+      {% for item in summary.get('improvements', []) %}
+        <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+
+<section class="card" style="margin-block-end: 1.5rem;">
+  <h2>Personalized Suggestions</h2>
+  <ul class="bullet-list">
+    {% for tip in summary.get('suggestions', []) %}
+      <li>{{ tip }}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="section-block">
+  <div class="section-header">
+    <h2>Question-by-Question Review</h2>
+    <p>Detailed verbal metrics, filler word counts, and transcript for every answered prompt.</p>
+  </div>
+
+  <div class="answer-review-list">
+    {% for ans in answers %}
+      <article class="card answer-review-card">
+        <div class="question-meta">
+          <strong>Question {{ ans.question_index + 1 }}: {{ ans.question_text }}</strong>
+          <span class="badge badge-primary">Verbal: {{ ans.verbal_score }}/100</span>
+        </div>
+
+        <div class="stats-grid" style="margin-block: 0.75rem;">
+          <div class="nv-chip">
+            <span>Word Count</span>
+            <strong>{{ ans.word_count }} words</strong>
+          </div>
+          <div class="nv-chip">
+            <span>Speaking Speed</span>
+            <strong>{{ ans.wpm ~ ' WPM' if ans.wpm > 0 else 'Typed / Untimed' }}</strong>
+          </div>
+          <div class="nv-chip">
+            <span>Filler Words</span>
+            <strong>{{ ans.filler_count }}</strong>
+          </div>
+          <div class="nv-chip">
+            <span>Grammar / Relevance</span>
+            <strong>{{ ans.grammar_score }} / {{ ans.relevance_score }}</strong>
+          </div>
+        </div>
+
+        <details>
+          <summary>View Transcript &amp; Question Feedback</summary>
+          <div class="transcript-box">{{ ans.transcript or 'No transcript recorded.' }}</div>
+          {% if ans.filler_details %}
+            <p class="hint">
+              Fillers detected:
+              {% for k, v in ans.filler_details.items() %}
+                <code>{{ k }}</code> ({{ v }}x){% if not loop.last %}, {% endif %}
+              {% endfor %}
+            </p>
+          {% endif %}
+          {% if ans.feedback.get('suggestions') %}
+            <ul class="bullet-list">
+              {% for s in ans.feedback.get('suggestions', []) %}
+                <li>{{ s }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+        </details>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+
+<script id="report-chart-data" type="application/json">
+  {{ {
+    "overall": interview.overall_score,
+    "verbal": interview.verbal_score,
+    "nonverbal": interview.nonverbal_score,
+    "hasNonverbal": summary.get('has_nonverbal', False),
+    "grammar": summary.get('avg_grammar', 0),
+    "relevance": summary.get('avg_relevance', 0)
+  }|tojson }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

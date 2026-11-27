@@ -1,0 +1,452 @@
+"""Flask application entry point for the AI-Powered Mock Interview Platform."""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+from flask import (
+    Flask,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+
+from backend.auth import (
+    authenticate_user,
+    get_current_user,
+    login_required,
+    register_user,
+)
+from backend.nonverbal_analyzer import DISCLAIMER as NONVERBAL_DISCLAIMER
+from backend.nonverbal_analyzer import aggregate_nonverbal_metrics, analyzer as nv_analyzer
+from backend.questions import CATEGORIES, generate_questions
+from backend.verbal_analyzer import analyze_verbal_answer
+from database import (
+    complete_interview,
+    create_interview,
+    get_connection,
+    get_interview,
+    get_interview_answers,
+    get_user_dashboard_stats,
+    init_db,
+    save_answer,
+)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32)
+
+# Ensure uploads/models directories and SQLite database exist automatically.
+os.makedirs(os.path.join(BASE_DIR, "uploads"), exist_ok=True)
+os.makedirs(os.path.join(BASE_DIR, "models"), exist_ok=True)
+init_db()
+
+
+@app.context_processor
+def inject_user() -> dict[str, Any]:
+    """Expose the active user to all Jinja templates."""
+    return {"current_user": get_current_user()}
+
+
+@app.route("/")
+def index() -> Any:
+    """Landing page introducing the platform."""
+    return render_template("index.html")
+
+
+@app.route("/auth")
+def auth_page() -> Any:
+    """Render login / registration page."""
+    if get_current_user():
+        return redirect(url_for("dashboard"))
+    mode = request.args.get("mode", "login")
+    if mode not in ("login", "register"):
+        mode = "login"
+    next_url = request.args.get("next", "")
+    if not next_url.startswith("/"):
+        next_url = ""
+    return render_template("auth.html", mode=mode, next_url=next_url)
+
+
+@app.route("/auth/register", methods=["POST"])
+def handle_register() -> Any:
+    """Register a new student account and start their session."""
+    full_name = request.form.get("full_name", "")
+    email = request.form.get("email", "")
+    password = request.form.get("password", "")
+
+    ok, message, user_id = register_user(full_name, email, password)
+    if not ok or user_id is None:
+        flash(message, "error")
+        return redirect(url_for("auth_page", mode="register"))
+
+    session["user_id"] = user_id
+    flash("Welcome! Your account has been created.", "success")
+    next_url = request.args.get("next") or url_for("dashboard")
+    if not next_url.startswith("/"):
+        next_url = url_for("dashboard")
+    return redirect(next_url)
+
+
+@app.route("/auth/login", methods=["POST"])
+def handle_login() -> Any:
+    """Authenticate an existing user and redirect to dashboard."""
+    email = request.form.get("email", "")
+    password = request.form.get("password", "")
+
+    ok, message, user = authenticate_user(email, password)
+    if not ok or user is None:
+        flash(message, "error")
+        return redirect(url_for("auth_page", mode="login"))
+
+    session["user_id"] = user["id"]
+    flash(f"Welcome back, {user['full_name']}!", "success")
+    next_url = request.args.get("next") or url_for("dashboard")
+    if not next_url.startswith("/"):
+        next_url = url_for("dashboard")
+    return redirect(next_url)
+
+
+@app.route("/auth/logout", methods=["POST"])
+@app.route("/logout")
+def handle_logout() -> Any:
+    """Sign the user out cleanly."""
+    session.clear()
+    flash("You have been signed out.", "info")
+    return redirect(url_for("index"))
+
+
+@app.route("/dashboard")
+@login_required
+def dashboard() -> Any:
+    """Show interview stats, performance chart, and past sessions."""
+    user = get_current_user()
+    assert user is not None
+    stats = get_user_dashboard_stats(user["id"])
+    return render_template("dashboard.html", stats=stats)
+
+
+@app.route("/setup", methods=["GET", "POST"])
+@login_required
+def setup_page() -> Any:
+    """Module 2: Select interview category and create a new practice session."""
+    user = get_current_user()
+    assert user is not None
+
+    if request.method == "POST":
+        category = request.form.get("category", "General Interview")
+        if category not in CATEGORIES:
+            category = "General Interview"
+        try:
+            question_count = int(request.form.get("question_count", "3"))
+        except ValueError:
+            question_count = 3
+        question_count = max(1, min(5, question_count))
+
+        mode = request.form.get("mode", "Live")
+        if mode not in ("Live", "Demo"):
+            mode = "Live"
+
+        questions = generate_questions(category, question_count)
+        interview_id = create_interview(
+            user_id=user["id"],
+            category=category,
+            total_questions=len(questions),
+            mode=mode,
+        )
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE interviews SET summary_json = ? WHERE id = ?",
+                (json.dumps({"questions": questions}), interview_id),
+            )
+        return redirect(url_for("interview_page", interview_id=interview_id))
+
+    return render_template("setup.html", categories=CATEGORIES)
+
+
+@app.route("/interview/<int:interview_id>")
+@login_required
+def interview_page(interview_id: int) -> Any:
+    """Module 3: Mock interview room with one question at a time, mic, and webcam."""
+    user = get_current_user()
+    assert user is not None
+    interview = get_interview(interview_id, user_id=user["id"])
+    if not interview:
+        flash("Interview session not found.", "error")
+        return redirect(url_for("dashboard"))
+
+    if interview["status"] == "completed":
+        return redirect(url_for("report_page", interview_id=interview_id))
+
+    questions = interview.get("summary", {}).get("questions", [])
+    existing_answers = {
+        ans["question_index"]: ans for ans in get_interview_answers(interview_id)
+    }
+
+    return render_template(
+        "interview.html",
+        interview=interview,
+        questions=questions,
+        existing_answers=existing_answers,
+        nonverbal_engine=nv_analyzer.engine_name,
+        nonverbal_disclaimer=NONVERBAL_DISCLAIMER,
+    )
+
+
+@app.route("/api/interview/<int:interview_id>/analyze-frame", methods=["POST"])
+@login_required
+def api_analyze_frame(interview_id: int) -> Any:
+    """Analyze a sampled webcam frame via OpenCV/MediaPipe without saving raw images."""
+    user = get_current_user()
+    assert user is not None
+    interview = get_interview(interview_id, user_id=user["id"])
+    if not interview:
+        return jsonify({"error": "Interview not found."}), 404
+
+    payload = request.get_json(silent=True) or {}
+    image_data = payload.get("image", "")
+    result = nv_analyzer.analyze_frame_base64(image_data)
+    return jsonify(result)
+
+
+@app.route("/api/interview/<int:interview_id>/submit-answer", methods=["POST"])
+@login_required
+def api_submit_answer(interview_id: int) -> Any:
+    """Analyze and store a single question's verbal and non-verbal response."""
+    user = get_current_user()
+    assert user is not None
+    interview = get_interview(interview_id, user_id=user["id"])
+    if not interview:
+        return jsonify({"error": "Interview not found."}), 404
+
+    payload = request.get_json(silent=True) or {}
+    questions = interview.get("summary", {}).get("questions", [])
+    try:
+        q_index = int(payload.get("question_index", 0))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid question index."}), 400
+
+    if q_index < 0 or q_index >= len(questions):
+        return jsonify({"error": "Question index out of range."}), 400
+
+    question_obj = questions[q_index]
+    transcript = str(payload.get("transcript", ""))
+    try:
+        duration_seconds = float(payload.get("duration_seconds", 0.0))
+    except (TypeError, ValueError):
+        duration_seconds = 0.0
+
+    mode = payload.get("mode", interview.get("mode", "Live"))
+    if mode not in ("Live", "Demo"):
+        mode = "Live"
+
+    frame_results = payload.get("frame_results", [])
+    if not isinstance(frame_results, list):
+        frame_results = []
+
+    verbal_result = analyze_verbal_answer(
+        transcript=transcript,
+        duration_seconds=duration_seconds,
+        question_text=question_obj["question"],
+        expected_keywords=question_obj.get("keywords", []),
+    )
+    nonverbal_metrics = aggregate_nonverbal_metrics(frame_results, mode=mode)
+
+    save_answer(
+        interview_id=interview_id,
+        question_index=q_index,
+        question_text=question_obj["question"],
+        expected_keywords=question_obj.get("keywords", []),
+        transcript=transcript,
+        duration_seconds=duration_seconds,
+        verbal_result=verbal_result,
+        nonverbal_metrics=nonverbal_metrics,
+    )
+
+    return jsonify(
+        {
+            "saved": True,
+            "question_index": q_index,
+            "verbal": verbal_result,
+            "nonverbal": nonverbal_metrics,
+        }
+    )
+
+
+@app.route("/api/interview/<int:interview_id>/complete", methods=["POST"])
+@login_required
+def api_complete_interview(interview_id: int) -> Any:
+    """Aggregate all question results, compute report summary, and finish interview."""
+    user = get_current_user()
+    assert user is not None
+    interview = get_interview(interview_id, user_id=user["id"])
+    if not interview:
+        return jsonify({"error": "Interview not found."}), 404
+
+    payload = request.get_json(silent=True) or {}
+    mode = payload.get("mode", interview.get("mode", "Live"))
+    if mode not in ("Live", "Demo"):
+        mode = "Live"
+
+    questions = interview.get("summary", {}).get("questions", [])
+    answers = get_interview_answers(interview_id)
+
+    if not answers:
+        return jsonify({"error": "Please submit at least one answer before finishing."}), 400
+
+    verbal_scores = [float(a["verbal_score"]) for a in answers]
+    avg_verbal = round(sum(verbal_scores) / len(verbal_scores), 1)
+
+    nv_available_answers = [
+        a for a in answers if a["nonverbal_metrics"].get("available")
+    ]
+    has_nonverbal = len(nv_available_answers) > 0
+
+    if has_nonverbal:
+        avg_nonverbal = round(
+            sum(float(a["nonverbal_metrics"].get("nonverbal_score", 0)) for a in nv_available_answers)
+            / len(nv_available_answers),
+            1,
+        )
+        overall_score = round(0.65 * avg_verbal + 0.35 * avg_nonverbal, 1)
+    else:
+        avg_nonverbal = 0.0
+        overall_score = avg_verbal
+
+    # Aggregate qualitative insights without duplicates
+    strengths: list[str] = []
+    improvements: list[str] = []
+    suggestions: list[str] = []
+
+    for ans in answers:
+        fb = ans.get("feedback", {})
+        for item in fb.get("strengths", []):
+            if item not in strengths:
+                strengths.append(item)
+        for item in fb.get("improvements", []):
+            if item not in improvements:
+                improvements.append(item)
+        for item in fb.get("suggestions", []):
+            if item not in suggestions:
+                suggestions.append(item)
+        for item in ans["nonverbal_metrics"].get("suggestions", []):
+            if item not in suggestions:
+                suggestions.append(item)
+
+    if not strengths:
+        strengths.append("Completed the practice session and answered the interview prompts.")
+    if not improvements:
+        improvements.append("Continue practicing varied questions to maintain consistency under time limits.")
+    if not suggestions:
+        suggestions.append("Review your recorded answers and rehearse concise 45-90 second stories.")
+
+    if has_nonverbal:
+        face_vis_avg = round(
+            sum(float(a["nonverbal_metrics"].get("face_visibility_pct", 0)) for a in nv_available_answers)
+            / len(nv_available_answers),
+            1,
+        )
+        facing_avg = round(
+            sum(float(a["nonverbal_metrics"].get("facing_camera_pct", 0)) for a in nv_available_answers)
+            / len(nv_available_answers),
+            1,
+        )
+        latest_nv = nv_available_answers[-1]["nonverbal_metrics"]
+        nonverbal_summary = {
+            "available": True,
+            "mode": latest_nv.get("mode", mode),
+            "engine": latest_nv.get("engine", nv_analyzer.engine_name),
+            "face_visibility_pct": face_vis_avg,
+            "facing_camera_pct": facing_avg,
+            "head_position": latest_nv.get("head_position", "Centered"),
+            "posture_status": latest_nv.get("posture_status", "Level"),
+            "disclaimer": NONVERBAL_DISCLAIMER,
+        }
+    else:
+        nonverbal_summary = {
+            "available": False,
+            "mode": "Camera Off / Unavailable",
+            "engine": "Not used in this session",
+            "face_visibility_pct": 0.0,
+            "facing_camera_pct": 0.0,
+            "head_position": "Not measured",
+            "posture_status": "Not measured",
+            "disclaimer": NONVERBAL_DISCLAIMER,
+        }
+
+    summary = {
+        "questions": questions,
+        "has_nonverbal": has_nonverbal,
+        "nonverbal_summary": nonverbal_summary,
+        "strengths": strengths[:5],
+        "improvements": improvements[:5],
+        "suggestions": suggestions[:6],
+        "answered_count": len(answers),
+        "total_questions": len(questions),
+        "total_words": sum(int(a["word_count"]) for a in answers),
+        "total_fillers": sum(int(a["filler_count"]) for a in answers),
+        "avg_wpm": round(
+            sum(float(a["wpm"]) for a in answers if float(a["wpm"]) > 0)
+            / max(1, sum(1 for a in answers if float(a["wpm"]) > 0)),
+            1,
+        )
+        if any(float(a["wpm"]) > 0 for a in answers)
+        else 0.0,
+        "avg_grammar": round(sum(float(a["grammar_score"]) for a in answers) / len(answers), 1),
+        "avg_relevance": round(sum(float(a["relevance_score"]) for a in answers) / len(answers), 1),
+    }
+
+    complete_interview(
+        interview_id=interview_id,
+        mode=mode,
+        verbal_score=avg_verbal,
+        nonverbal_score=avg_nonverbal,
+        overall_score=overall_score,
+        summary=summary,
+    )
+
+    return jsonify(
+        {
+            "completed": True,
+            "redirect_url": url_for("report_page", interview_id=interview_id),
+        }
+    )
+
+
+@app.route("/report/<int:interview_id>")
+@login_required
+def report_page(interview_id: int) -> Any:
+    """Module 6: Detailed feedback report for a completed interview."""
+    user = get_current_user()
+    assert user is not None
+    interview = get_interview(interview_id, user_id=user["id"])
+    if not interview:
+        flash("Interview report not found.", "error")
+        return redirect(url_for("dashboard"))
+
+    if interview["status"] != "completed":
+        return redirect(url_for("interview_page", interview_id=interview_id))
+
+    answers = get_interview_answers(interview_id)
+    return render_template("report.html", interview=interview, answers=answers)
+
+
+@app.route("/api/health")
+def health_check() -> Any:
+    """Local health check endpoint."""
+    return jsonify({"status": "ok", "nonverbal_engine": nv_analyzer.engine_name})
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=True)

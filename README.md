@@ -1,0 +1,94 @@
+# AI-Powered Mock Interview Platform for Personalized Verbal and Non-Verbal Feedback
+
+A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/JavaScript**, **Web Speech API**, **OpenCV**, **MediaPipe**, and **Chart.js** to help students practice job interviews and review structured verbal and non-verbal feedback.
+
+---
+
+## Features & Modules
+
+1. **User Authentication & Profile (`backend/auth.py`, `database.py`)**
+   - Student registration and login with salted password hashing (`werkzeug.security`) stored in SQLite (`mock_interview.db`, created automatically on startup).
+2. **Interview Setup (`backend/questions.py`)**
+   - Choose **HR Interview**, **Technical Interview**, or **General Interview**, configure 3–5 questions, and select Live or Demo mode.
+3. **Mock Interview Room (`templates/interview.html`, `static/js/interview.js`)**
+   - Displays one question at a time with guidance tips and an answer timer.
+   - Requests microphone/webcam permissions **only when activated by the user**.
+   - Gracefully falls back to editable typed answers or **Demo Mode** if camera, microphone, or Web Speech API is unavailable.
+4. **Verbal Feedback (`backend/verbal_analyzer.py`)**
+   - Analyzes speaking speed (WPM), filler words (`um`, `uh`, `like`, `you know`, etc.), answer length, basic grammar/clarity heuristics, and keyword relevance.
+   - Requires **no paid APIs**.
+5. **Non-Verbal Feedback (`backend/nonverbal_analyzer.py`)**
+   - Uses **MediaPipe** and **OpenCV** (with automatic OpenCV Haar Cascade fallback when MediaPipe solutions are unavailable) to evaluate **face visibility**, **head position**, **basic posture**, and **camera orientation**.
+   - Explicitly measures visible camera framing indicators only — it does **not** claim to detect emotions or internal confidence.
+6. **Feedback Report & Dashboard (`templates/report.html`, `templates/dashboard.html`, `static/js/charts.js`)**
+   - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
+
+---
+
+## Folder Structure
+
+```text
+mock-interview-platform/
+├── app.py
+├── database.py
+├── requirements.txt
+├── README.md
+├── backend/
+│   ├── __init__.py
+│   ├── auth.py
+│   ├── questions.py
+│   ├── verbal_analyzer.py
+│   └── nonverbal_analyzer.py
+├── templates/
+│   ├── base.html
+│   ├── index.html
+│   ├── auth.html
+│   ├── dashboard.html
+│   ├── setup.html
+│   ├── interview.html
+│   └── report.html
+├── static/
+│   ├── css/
+│   │   └── style.css
+│   └── js/
+│       ├── main.js
+│       ├── interview.js
+│       ├── charts.js
+│       └── chart.umd.min.js
+├── uploads/
+└── models/
+```
+
+---
+
+## Installation & Running in VS Code
+
+Open the `mock-interview-platform` folder in **VS Code**, then open the VS Code Integrated Terminal (`Ctrl + ~`) and run:
+
+### Windows (PowerShell)
+```powershell
+cd mock-interview-platform
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python app.py
+```
+
+### macOS / Linux
+```bash
+cd mock-interview-platform
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py
+```
+
+Then open **http://127.0.0.1:5000** in **Google Chrome** or **Microsoft Edge** (recommended for Web Speech API support).
+
+> **Note:** On browsers without Web Speech API (e.g., Firefox) or devices without a webcam/microphone, you can still type answers directly or use **Demo Mode** / **Fill Demo Answer** to experience the complete evaluation and reporting pipeline.
+
+For deployments or persistent local sessions across restarts, set `FLASK_SECRET_KEY` to a strong random value in the environment. Do not commit the key to the repository. You can generate one with:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```

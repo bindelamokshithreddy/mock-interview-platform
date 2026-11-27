@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — AI Mock Interview Platform{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Module 7 &bull; Student Dashboard</span>
+    <h1>Welcome, {{ current_user.full_name }}</h1>
+    <p>Track your completed mock interviews, review score trends, and revisit personalized feedback reports.</p>
+  </div>
+  <a href="{{ url_for('setup_page') }}" class="btn btn-primary">Start New Interview</a>
+</section>
+
+<section class="stats-grid">
+  <div class="stat-card">
+    <span class="stat-label">Total Interviews Completed</span>
+    <span class="stat-value">{{ stats.total_completed }}</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Average Overall Score</span>
+    <span class="stat-value">{{ stats.average_overall }}%</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Average Verbal Score</span>
+    <span class="stat-value">{{ stats.average_verbal }}%</span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Best Overall Score</span>
+    <span class="stat-value">{{ stats.best_score }}%</span>
+  </div>
+</section>
+
+<section class="card chart-card">
+  <div class="question-meta">
+    <div>
+      <h2 style="margin-block-end: 0.2rem;">Performance Improvement Chart</h2>
+      <p class="hint" style="margin: 0;">Chronological progression across your completed mock interviews.</p>
+    </div>
+  </div>
+  {% if stats.total_completed > 0 %}
+    <div class="chart-box">
+      <canvas id="dashboardProgressChart" aria-label="Interview score progression chart"></canvas>
+    </div>
+    <p id="dashboard-chart-fallback" class="hint" hidden>Chart could not render; review your scores in the history table below.</p>
+  {% else %}
+    <div class="alert alert-info">
+      No completed interviews yet. Start your first HR, Technical, or General mock interview to see your progress chart here.
+    </div>
+  {% endif %}
+</section>
+
+<section class="section-block">
+  <div tabindex="0" role="region" aria-labelledby="history-table-caption" class="table-wrapper">
+    <table class="history-table">
+      <caption id="history-table-caption">Interview History</caption>
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Category</th>
+          <th scope="col">Mode</th>
+          <th scope="col">Verbal</th>
+          <th scope="col">Non-Verbal</th>
+          <th scope="col">Overall</th>
+          <th scope="col">Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if stats.recent_interviews %}
+          {% for item in stats.recent_interviews %}
+            <tr>
+              <th scope="row">{{ item.completed_at or item.started_at }}</th>
+              <td data-label="Category">{{ item.category }}</td>
+              <td data-label="Mode">{{ item.mode }}</td>
+              <td data-label="Verbal">{{ item.verbal_score }}%</td>
+              <td data-label="Non-Verbal">
+                {% if item.summary.get('has_nonverbal') %}
+                  {{ item.nonverbal_score }}%
+                {% else %}
+                  N/A
+                {% endif %}
+              </td>
+              <td data-label="Overall"><strong>{{ item.overall_score }}%</strong></td>
+              <td data-label="Report">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('report_page', interview_id=item.id) }}">View Report</a>
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="7">No completed interviews recorded yet.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script id="dashboard-chart-data" type="application/json">
+  {{ stats.chart|tojson }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

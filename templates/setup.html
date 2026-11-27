@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Interview Setup — AI Mock Interview Platform{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Module 2 &bull; Interview Setup</span>
+    <h1>Configure Your Mock Interview</h1>
+    <p>Choose an interview category, question count, and practice mode. Camera and microphone permissions are only requested inside the interview room when you start.</p>
+  </div>
+</section>
+
+<section class="setup-grid">
+  <form action="{{ url_for('setup_page') }}" method="POST" class="card stack-form">
+    <fieldset class="fieldset-clean">
+      <legend>1. Select Interview Category</legend>
+      <div class="radio-card-grid">
+        <label class="radio-card" for="cat-hr">
+          <input type="radio" id="cat-hr" name="category" value="HR Interview" checked>
+          <span class="radio-card-body">
+            <strong>HR Interview</strong>
+            <small>Self-introduction, teamwork, strengths, feedback, and deadlines.</small>
+          </span>
+        </label>
+
+        <label class="radio-card" for="cat-tech">
+          <input type="radio" id="cat-tech" name="category" value="Technical Interview">
+          <span class="radio-card-body">
+            <strong>Technical Interview</strong>
+            <small>Data structures, REST APIs, SQL keys, OOP, debugging, and performance.</small>
+          </span>
+        </label>
+
+        <label class="radio-card" for="cat-gen">
+          <input type="radio" id="cat-gen" name="category" value="General Interview">
+          <span class="radio-card-body">
+            <strong>General Interview</strong>
+            <small>Projects, learning habits, career goals, and problem-solving approach.</small>
+          </span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="form-row-two">
+      <div class="field">
+        <label for="question-count">2. Number of Questions</label>
+        <span id="q-count-hint" class="hint">Questions are displayed one at a time.</span>
+        <select id="question-count" name="question_count" aria-describedby="q-count-hint">
+          <option value="3" selected>3 Questions (Quick Practice)</option>
+          <option value="4">4 Questions (Standard)</option>
+          <option value="5">5 Questions (Full Session)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="practice-mode">3. Practice Mode</label>
+        <span id="mode-hint" class="hint">Use Demo Mode if your device has no mic or webcam.</span>
+        <select id="practice-mode" name="mode" aria-describedby="mode-hint">
+          <option value="Live" selected>Live Mic &amp; Webcam (with typed fallback)</option>
+          <option value="Demo">Demo Mode (sample answers &amp; simulated camera)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+      <button type="submit" class="btn btn-primary">Generate Questions &amp; Enter Room</button>
+    </div>
+  </form>
+
+  <aside class="card info-sidebar">
+    <h2>Before You Begin</h2>
+    <ul class="check-list">
+      <li><strong>One question at a time:</strong> Read the prompt and tip before recording your answer.</li>
+      <li><strong>No surprise permissions:</strong> Webcam and microphone stay off until you click <em>Enable Camera</em> or <em>Start Answering</em>.</li>
+      <li><strong>Graceful fallbacks:</strong> If your browser lacks Web Speech API (for example Firefox) or a camera, you can type your response or use Demo Mode.</li>
+      <li><strong>Honest visual metrics:</strong> Non-verbal checks measure visible framing and posture only—never emotions.</li>
+    </ul>
+  </aside>
+</section>
+{% endblock %}

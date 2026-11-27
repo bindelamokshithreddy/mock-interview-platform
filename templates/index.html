@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}AI Mock Interview Platform — Practice &amp; Feedback{% endblock %}
+
+{% block content %}
+<section class="hero-card">
+  <div class="hero-content">
+    <span class="eyebrow">Student Placement &amp; Interview Practice</span>
+    <h1>AI-Powered Mock Interview Platform for Personalized Verbal and Non-Verbal Feedback</h1>
+    <p class="hero-subtitle">
+      Practice HR, Technical, and General interviews in your browser. Get instant feedback on
+      speaking speed, filler words, clarity, answer relevance, and basic camera framing—all running locally without paid APIs.
+    </p>
+    <div class="hero-actions">
+      {% if current_user %}
+        <a href="{{ url_for('setup_page') }}" class="btn btn-primary">Start a Mock Interview</a>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Open Dashboard</a>
+      {% else %}
+        <a href="{{ url_for('auth_page', mode='register') }}" class="btn btn-primary">Create Free Account</a>
+        <a href="{{ url_for('auth_page', mode='login') }}" class="btn btn-secondary">Sign In</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="hero-highlights">
+    <div class="mini-stat-card">
+      <span class="mini-label">Verbal Analysis</span>
+      <strong>WPM, Fillers &amp; Relevance</strong>
+      <p>Measures pacing, filler words ("um", "uh", "like"), grammar clarity, and keyword relevance.</p>
+    </div>
+    <div class="mini-stat-card">
+      <span class="mini-label">Non-Verbal Indicators</span>
+      <strong>OpenCV &amp; MediaPipe</strong>
+      <p>Checks face visibility, camera orientation, head centering, and basic shoulder posture.</p>
+    </div>
+    <div class="mini-stat-card">
+      <span class="mini-label">Progress Tracking</span>
+      <strong>SQLite &amp; Chart.js</strong>
+      <p>Saves every session report and tracks your improvement across interviews over time.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section-block">
+  <div class="section-header">
+    <h2>How It Works</h2>
+    <p>Four clear steps from setup to personalized feedback.</p>
+  </div>
+  <div class="card-grid">
+    <article class="card">
+      <span class="step-pill">Step 1</span>
+      <h3>Choose Your Category</h3>
+      <p>Select HR, Technical, or General Interview and choose how many questions to practice.</p>
+    </article>
+    <article class="card">
+      <span class="step-pill">Step 2</span>
+      <h3>Answer One Question at a Time</h3>
+      <p>Speak with your microphone via Web Speech API or switch to typed/Demo Mode if hardware is unavailable.</p>
+    </article>
+    <article class="card">
+      <span class="step-pill">Step 3</span>
+      <h3>Optional Webcam Framing Check</h3>
+      <p>Browser permissions are requested only when you start. Local OpenCV/MediaPipe evaluates visible framing.</p>
+    </article>
+    <article class="card">
+      <span class="step-pill">Step 4</span>
+      <h3>Review Your Report &amp; Progress</h3>
+      <p>Inspect strengths, improvement areas, actionable suggestions, and historical score charts.</p>
+    </article>
+  </div>
+</section>
+{% endblock %}

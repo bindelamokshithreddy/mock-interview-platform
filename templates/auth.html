@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Create Account' if mode == 'register' else 'Sign In' }} — AI Mock Interview Platform{% endblock %}
+
+{% block content %}
+<section class="auth-wrapper">
+  <div class="auth-card">
+    <div class="auth-tabs" role="tablist" aria-label="Authentication options">
+      <a
+        href="{{ url_for('auth_page', mode='login', next=next_url) if next_url else url_for('auth_page', mode='login') }}"
+        class="auth-tab {% if mode == 'login' %}is-active{% endif %}"
+        {% if mode == 'login' %}aria-current="page"{% endif %}
+      >Sign In</a>
+      <a
+        href="{{ url_for('auth_page', mode='register', next=next_url) if next_url else url_for('auth_page', mode='register') }}"
+        class="auth-tab {% if mode == 'register' %}is-active{% endif %}"
+        {% if mode == 'register' %}aria-current="page"{% endif %}
+      >Create Account</a>
+    </div>
+
+    {% if mode == 'register' %}
+      <div class="auth-header">
+        <h1>Create Student Account</h1>
+        <p>Track your mock interview scores and feedback reports locally.</p>
+      </div>
+
+      <form action="{{ url_for('handle_register', next=next_url) if next_url else url_for('handle_register') }}" method="POST" class="stack-form" id="register-form">
+        <div class="field">
+          <label for="reg-name">Full Name <span class="req-mark" aria-hidden="true">*</span></label>
+          <span id="reg-name-hint" class="hint">At least 2 characters.</span>
+          <input
+            type="text"
+            id="reg-name"
+            name="full_name"
+            required
+            minlength="2"
+            autocomplete="name"
+            aria-describedby="reg-name-hint"
+            data-error="reg-name-error"
+          >
+          <div id="reg-name-error" class="error-msg">
+            <span role="img" aria-label="Error">!</span> Please enter your full name (at least 2 characters).
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="reg-email">Email Address <span class="req-mark" aria-hidden="true">*</span></label>
+          <span id="reg-email-hint" class="hint">Format: student@example.com</span>
+          <input
+            type="email"
+            id="reg-email"
+            name="email"
+            required
+            autocomplete="email"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="reg-email-hint"
+            data-error="reg-email-error"
+          >
+          <div id="reg-email-error" class="error-msg">
+            <span role="img" aria-label="Error">!</span> Enter a valid email address such as student@example.com.
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="reg-password">Password <span class="req-mark" aria-hidden="true">*</span></label>
+          <span id="reg-pass-hint" class="hint">Minimum 6 characters.</span>
+          <div class="password-row">
+            <input
+              type="password"
+              id="reg-password"
+              name="password"
+              required
+              minlength="6"
+              autocomplete="new-password"
+              aria-describedby="reg-pass-hint"
+              data-error="reg-pass-error"
+            >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm password-toggle"
+              data-target="reg-password"
+              aria-pressed="false"
+            >Show</button>
+          </div>
+          <div id="reg-pass-error" class="error-msg">
+            <span role="img" aria-label="Error">!</span> Password must be at least 6 characters long.
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+      </form>
+    {% else %}
+      <div class="auth-header">
+        <h1>Welcome Back</h1>
+        <p>Sign in to view your dashboard and start practicing.</p>
+      </div>
+
+      <form action="{{ url_for('handle_login', next=next_url) if next_url else url_for('handle_login') }}" method="POST" class="stack-form" id="login-form">
+        <div class="field">
+          <label for="login-email">Email Address <span class="req-mark" aria-hidden="true">*</span></label>
+          <input
+            type="email"
+            id="login-email"
+            name="email"
+            required
+            autocomplete="email"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            data-error="login-email-error"
+          >
+          <div id="login-email-error" class="error-msg">
+            <span role="img" aria-label="Error">!</span> Please enter your registered email address.
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="login-password">Password <span class="req-mark" aria-hidden="true">*</span></label>
+          <div class="password-row">
+            <input
+              type="password"
+              id="login-password"
+              name="password"
+              required
+              autocomplete="current-password"
+              data-error="login-pass-error"
+            >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm password-toggle"
+              data-target="login-password"
+              aria-pressed="false"
+            >Show</button>
+          </div>
+          <div id="login-pass-error" class="error-msg">
+            <span role="img" aria-label="Error">!</span> Please enter your password.
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

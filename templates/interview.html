@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Mock Interview Room — {{ interview.category }}{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Module 3 &bull; Mock Interview Room</span>
+    <h1>{{ interview.category }}</h1>
+    <p>Answer one question at a time using your microphone or keyboard. Webcam and mic permissions are requested only when you activate them.</p>
+  </div>
+  <div class="question-meta">
+    <span class="badge badge-primary" id="mode-badge">Mode: {{ interview.mode }}</span>
+    <span class="badge" id="engine-badge">Visual Engine: {{ nonverbal_engine }}</span>
+  </div>
+</section>
+
+<div id="room-alert" class="alert alert-info" role="status" aria-live="polite" hidden></div>
+
+<section class="interview-layout">
+  <div class="card">
+    <div class="question-meta">
+      <strong id="question-progress">Question 1 of {{ questions|length }}</strong>
+      <span class="badge" id="answer-timer">Timer: 00:00</span>
+    </div>
+
+    <div class="question-box">
+      <h2 id="question-text">Loading question...</h2>
+      <p class="question-tip" id="question-tip"></p>
+    </div>
+
+    <div class="control-bar">
+      <button type="button" class="btn btn-primary" id="start-mic-btn">Start Answering (Mic)</button>
+      <button type="button" class="btn btn-secondary" id="stop-mic-btn" disabled>Stop Mic</button>
+      <button type="button" class="btn btn-ghost" id="demo-answer-btn">Fill Demo Answer</button>
+    </div>
+
+    <div class="field">
+      <label for="answer-transcript">Your Answer Transcript (editable fallback if speech recognition is unavailable)</label>
+      <span id="transcript-hint" class="hint">Speak naturally or type your response. Aim for 45-120 words with a clear example.</span>
+      <textarea
+        id="answer-transcript"
+        rows="6"
+        aria-describedby="transcript-hint"
+        placeholder="Click 'Start Answering (Mic)' to dictate, or type your answer directly here..."
+      ></textarea>
+    </div>
+
+    <div class="question-meta" style="margin-block-start: 1rem;">
+      <span class="hint" id="speech-status">Microphone idle.</span>
+      <span class="hint" id="word-counter">0 words</span>
+    </div>
+
+    <div class="form-actions" style="margin-block-start: 1rem;">
+      <button type="button" class="btn btn-secondary" id="prev-q-btn" disabled>Previous</button>
+      <button type="button" class="btn btn-primary" id="save-next-btn">Save &amp; Next Question</button>
+      <button type="button" class="btn btn-success" id="finish-interview-btn">Finish Interview</button>
+    </div>
+  </div>
+
+  <aside class="card">
+    <div class="question-meta">
+      <h2 style="margin: 0; font-size: 1.1rem;">Webcam Preview &amp; Framing</h2>
+      <span class="badge" id="camera-status-badge">Camera Off</span>
+    </div>
+
+    <div class="webcam-frame">
+      <video id="webcam-video" autoplay muted playsinline hidden></video>
+      <div class="webcam-placeholder" id="webcam-placeholder">
+        <div>
+          <strong>Webcam is currently off</strong>
+          <p style="margin: 0.35rem 0 0;">Click <em>Enable Webcam</em> when ready to check face visibility, centering, and posture.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-bar">
+      <button type="button" class="btn btn-secondary btn-sm" id="toggle-camera-btn">Enable Webcam</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="simulate-demo-btn">Switch to Demo Mode</button>
+    </div>
+
+    <div class="nv-live-grid">
+      <div class="nv-chip">
+        <span>Face Visibility</span>
+        <strong id="nv-face">Not measured</strong>
+      </div>
+      <div class="nv-chip">
+        <span>Facing Camera</span>
+        <strong id="nv-facing">Not measured</strong>
+      </div>
+      <div class="nv-chip">
+        <span>Head Position</span>
+        <strong id="nv-head">Not measured</strong>
+      </div>
+      <div class="nv-chip">
+        <span>Basic Posture</span>
+        <strong id="nv-posture">Not measured</strong>
+      </div>
+    </div>
+
+    <p class="disclaimer-note">{{ nonverbal_disclaimer }}</p>
+  </aside>
+</section>
+
+<script id="interview-bootstrap" type="application/json">
+  {{ {
+    "interviewId": interview.id,
+    "mode": interview.mode,
+    "questions": questions,
+    "existingAnswers": existing_answers,
+    "reportUrl": url_for('report_page', interview_id=interview.id)
+  }|tojson }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/interview.js') }}"></script>
+{% endblock %}

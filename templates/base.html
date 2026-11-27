@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AI Mock Interview Platform{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header" id="site-header">
+    <div class="header-inner container" id="header-inner">
+      <a class="site-logo" href="{{ url_for('index') }}">
+        <span class="logo-mark" aria-hidden="true">AI</span>
+        <span>MockInterview</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <button
+          class="menu-button"
+          id="menu-toggle-btn"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <span aria-hidden="true">&#9776;</span>
+          <span>Menu</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li>
+            <a href="{{ url_for('index') }}" {% if request.path == '/' %}aria-current="page"{% endif %}>Home</a>
+          </li>
+          {% if current_user %}
+            <li>
+              <a href="{{ url_for('dashboard') }}" {% if request.path.startswith('/dashboard') %}aria-current="page"{% endif %}>Dashboard</a>
+            </li>
+            <li>
+              <a href="{{ url_for('setup_page') }}" {% if request.path.startswith('/setup') %}aria-current="page"{% endif %}>New Interview</a>
+            </li>
+            <li class="nav-user-pill">
+              <span class="user-badge">{{ current_user.full_name }}</span>
+            </li>
+            <li>
+              <form action="{{ url_for('handle_logout') }}" method="POST" class="inline-form">
+                <button type="submit" class="btn btn-ghost btn-sm">Sign Out</button>
+              </form>
+            </li>
+          {% else %}
+            <li>
+              <a href="{{ url_for('auth_page', mode='login') }}" {% if request.path == '/auth' and request.args.get('mode', 'login') == 'login' %}aria-current="page"{% endif %}>Sign In</a>
+            </li>
+            <li>
+              <a class="btn btn-primary btn-sm" href="{{ url_for('auth_page', mode='register') }}">Get Started</a>
+            </li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="main-shell container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-title">AI-Powered Mock Interview Platform for Personalized Verbal and Non-Verbal Feedback</p>
+      <p class="footer-note">Local practice tool &bull; Visual feedback checks camera framing and posture indicators only, not emotions or true confidence.</p>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
