@@ -92,3 +92,14 @@ For deployments or persistent local sessions across restarts, set `FLASK_SECRET_
 ```powershell
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
+
+## Deploying on Render
+
+GitHub stores this project's source code; it does not run the Flask server. To publish the website:
+
+1. Sign in to Render and choose **New → Blueprint**.
+2. Connect `bindelamokshithreddy/mock-interview-platform`.
+3. Review the `render.yaml` configuration and create the service.
+4. Wait for the build and deploy to finish, then open the HTTPS URL Render provides.
+
+The free service uses temporary storage. The SQLite database and registered accounts can be lost when the service restarts or redeploys, so do not use this setup for important or sensitive user data. Use a persistent database before relying on hosted data.
