@@ -65,8 +65,6 @@
     typeof window.SpeechSynthesisUtterance === "function";
   let recognition = null;
   let isRecording = false;
-  let isInterviewPaused = false;
-  let resumeRecordingAfterPause = false;
   let isSavingAnswer = false;
   let isFinishingInterview = false;
   let timerInterval = null;
@@ -91,54 +89,35 @@
   function clearAttentionWarning() {
     offCameraSamples = 0;
     facingCameraSamples = 0;
-    if (!isInterviewPaused) {
-      attentionWarningEl.hidden = true;
-      attentionWarningEl.textContent = "";
-    }
-  }
-
-  function pauseInterview() {
-    if (isInterviewPaused) return;
-    isInterviewPaused = true;
-    resumeRecordingAfterPause = isRecording;
-    if (isRecording) stopRecording();
-    attentionWarningEl.textContent =
-      "Interview paused. Please sit upright, center your face, and look toward the camera. The interview will resume automatically when you are back in view.";
-    attentionWarningEl.hidden = false;
-    speechStatusEl.textContent = "Interview paused until your face is back in view.";
-    updatePauseControls();
-  }
-
-  function resumeInterview(resumeRecording = true) {
-    if (!isInterviewPaused) return;
-    const shouldResumeRecording = resumeRecording && resumeRecordingAfterPause;
-    isInterviewPaused = false;
-    resumeRecordingAfterPause = false;
-    clearAttentionWarning();
-    updatePauseControls();
-    if (shouldResumeRecording) startRecording();
+    attentionWarningEl.hidden = true;
+    attentionWarningEl.textContent = "";
   }
 
   function updateAttentionWarning(metrics) {
     if (!metrics.analyzed) {
-      offCameraSamples = 0;
-      facingCameraSamples = 0;
-      if (!isInterviewPaused) clearAttentionWarning();
+      clearAttentionWarning();
       return;
     }
 
     if (metrics.face_visible && metrics.facing_camera && metrics.head_centered) {
       offCameraSamples = 0;
-      if (isInterviewPaused) {
-        facingCameraSamples += 1;
-        if (facingCameraSamples >= attentionWarningSamples) resumeInterview();
+      if (attentionWarningEl.hidden) {
+        facingCameraSamples = 0;
+        return;
       }
+
+      facingCameraSamples += 1;
+      if (facingCameraSamples >= attentionWarningSamples) clearAttentionWarning();
       return;
     }
 
     facingCameraSamples = 0;
     offCameraSamples = Math.min(offCameraSamples + 1, attentionWarningSamples);
-    if (offCameraSamples >= attentionWarningSamples) pauseInterview();
+    if (offCameraSamples >= attentionWarningSamples && attentionWarningEl.hidden) {
+      attentionWarningEl.textContent =
+        "Your face is not fully visible. Please sit centered and face the camera.";
+      attentionWarningEl.hidden = false;
+    }
   }
 
   function speakCurrentQuestion() {
@@ -221,17 +200,15 @@
         nvPostureEl.textContent = "Not measured";
       }
     }
-    updatePauseControls();
+    updateInterviewControls();
   }
 
-  function updatePauseControls() {
-    startMicBtn.disabled = isInterviewPaused || isRecording;
-    stopMicBtn.disabled = isInterviewPaused || !isRecording;
-    transcriptEl.disabled = isInterviewPaused;
-    demoAnswerBtn.disabled = isInterviewPaused;
-    prevBtn.disabled = isInterviewPaused || currentIndex === 0;
-    saveNextBtn.disabled = isInterviewPaused || isSavingAnswer || isFinishingInterview;
-    finishBtn.disabled = isInterviewPaused || isSavingAnswer || isFinishingInterview;
+  function updateInterviewControls() {
+    startMicBtn.disabled = isRecording;
+    stopMicBtn.disabled = !isRecording;
+    prevBtn.disabled = currentIndex === 0;
+    saveNextBtn.disabled = isSavingAnswer || isFinishingInterview;
+    finishBtn.disabled = isSavingAnswer || isFinishingInterview;
   }
 
   function stopRecording() {
@@ -256,11 +233,11 @@
     }
 
     speechStatusEl.textContent = "Recording stopped. You can edit the transcript or save.";
-    updatePauseControls();
+    updateInterviewControls();
   }
 
   function startRecording() {
-    if (isRecording || isInterviewPaused) return;
+    if (isRecording) return;
 
     if (!SpeechRecognition) {
       showAlert(
@@ -282,14 +259,10 @@
     if (committedText) committedText += " ";
 
     activeRecognition.onstart = () => {
-      if (isInterviewPaused) {
-        activeRecognition.stop();
-        return;
-      }
       isRecording = true;
       baseDuration = draftState[currentIndex].durationSeconds || 0;
       recordStartedAt = Date.now();
-      updatePauseControls();
+      updateInterviewControls();
       speechStatusEl.textContent = "Listening... speak clearly into your microphone.";
 
       timerInterval = setInterval(() => {
@@ -473,9 +446,8 @@
       return false;
     }
 
-    if (isInterviewPaused) return false;
     isSavingAnswer = true;
-    updatePauseControls();
+    updateInterviewControls();
 
     try {
       const res = await fetch(`/api/interview/${interviewId}/submit-answer`, {
@@ -506,12 +478,11 @@
       return false;
     } finally {
       isSavingAnswer = false;
-      updatePauseControls();
+      updateInterviewControls();
     }
   }
 
   async function finishInterview() {
-    if (isInterviewPaused) return;
     const anyTyped = (transcriptEl.value || "").trim().length > 0;
     if (anyTyped && !draftState[currentIndex].saved) {
       const ok = await submitCurrentAnswer();
@@ -524,9 +495,8 @@
       return;
     }
 
-    if (isInterviewPaused) return;
     isFinishingInterview = true;
-    updatePauseControls();
+    updateInterviewControls();
 
     try {
       const res = await fetch(`/api/interview/${interviewId}/complete`, {
@@ -545,7 +515,7 @@
       showAlert("Network error while generating report.", "error");
     } finally {
       isFinishingInterview = false;
-      updatePauseControls();
+      updateInterviewControls();
     }
   }
 
@@ -578,7 +548,6 @@
   simulateDemoBtn.addEventListener("click", () => {
     const switchingToDemo = currentMode !== "Demo";
     if (switchingToDemo) {
-      resumeInterview(false);
       stopWebcam();
     }
     currentMode = currentMode === "Demo" ? "Live" : "Demo";
@@ -601,7 +570,7 @@
 
   saveNextBtn.addEventListener("click", async () => {
     const ok = await submitCurrentAnswer();
-    if (!ok || isInterviewPaused) return;
+    if (!ok) return;
     if (currentIndex < questions.length - 1) {
       renderQuestion(currentIndex + 1);
     } else {

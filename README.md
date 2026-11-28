@@ -19,7 +19,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Requires **no paid APIs**.
 5. **Non-Verbal Feedback (`backend/nonverbal_analyzer.py`)**
    - Uses **MediaPipe** and **OpenCV** (with automatic OpenCV Haar Cascade fallback when MediaPipe solutions are unavailable) to evaluate **face visibility**, **head position**, **basic posture**, and **camera orientation**.
-   - Pauses the interview after sustained face loss, off-center framing, or off-camera orientation, then resumes when the participant is back in view. This is an approximate camera-facing check, not precise eye-gaze tracking.
+   - Shows a reminder below the camera metrics after sustained face loss, off-center framing, or off-camera orientation; the interview continues. This is an approximate camera-facing check, not precise eye-gaze tracking.
    - Explicitly measures visible camera framing indicators only — it does **not** claim to detect emotions or internal confidence.
 6. **Feedback Report & Dashboard (`templates/report.html`, `templates/dashboard.html`, `static/js/charts.js`)**
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.

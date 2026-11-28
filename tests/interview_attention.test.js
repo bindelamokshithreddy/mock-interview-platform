@@ -131,10 +131,10 @@ const facingCamera = {
   head_centered: true,
 };
 
-test("pauses after sustained off-camera orientation and resumes when facing the camera", async () => {
+test("shows a reminder after sustained face loss without interrupting the interview", async () => {
   const harness = createInterviewHarness([
     facingAway,
-    facingAway,
+    { analyzed: true, face_visible: false, facing_camera: false, head_centered: false },
     facingCamera,
     facingCamera,
   ]);
@@ -150,10 +150,10 @@ test("pauses after sustained off-camera orientation and resumes when facing the 
 
   await harness.intervals[0]();
   assert.equal(warning.hidden, false);
-  assert.match(warning.textContent, /sit upright/i);
-  assert.equal(harness.recognitions[0].stopped, true);
-  assert.equal(harness.elements.get("answer-transcript").disabled, true);
-  assert.equal(harness.elements.get("save-next-btn").disabled, true);
+  assert.match(warning.textContent, /face is not fully visible/i);
+  assert.equal(harness.recognitions[0].stopped, undefined);
+  assert.equal(harness.elements.get("answer-transcript").disabled, false);
+  assert.equal(harness.elements.get("save-next-btn").disabled, false);
 
   await harness.intervals[0]();
   assert.equal(warning.hidden, false);
@@ -161,8 +161,8 @@ test("pauses after sustained off-camera orientation and resumes when facing the 
   assert.equal(warning.hidden, true);
   assert.equal(harness.elements.get("answer-transcript").disabled, false);
   assert.equal(harness.elements.get("save-next-btn").disabled, false);
-  assert.equal(harness.recognitions.length, 2);
-  assert.equal(harness.recognitions[1].started, true);
+  assert.equal(harness.recognitions.length, 1);
+  assert.equal(harness.recognitions[0].stopped, undefined);
 });
 
 test("does not request the webcam when an interview starts in Demo Mode", async () => {
