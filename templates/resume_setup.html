@@ -6,7 +6,7 @@
   <div>
     <span class="eyebrow">Personalized Interview</span>
     <h1>Build an Interview from Your Resume</h1>
-    <p>Add the role and job details you are preparing for. Questions are generated locally from your resume and displayed one at a time.</p>
+    <p>Every question is based only on experience and project details found in your uploaded resume.</p>
   </div>
 </section>
 
@@ -28,21 +28,6 @@
         required
         aria-describedby="resume-file-hint"
       >
-    </div>
-
-    <div class="field">
-      <label for="target-role">Target role</label>
-      <input type="text" id="target-role" name="target_role" maxlength="100" required placeholder="e.g. Junior Backend Developer">
-    </div>
-
-    <div class="field">
-      <label for="company">Company (optional)</label>
-      <input type="text" id="company" name="company" maxlength="100" placeholder="e.g. Acme Technologies">
-    </div>
-
-    <div class="field">
-      <label for="job-description">Job description or focus areas (optional)</label>
-      <textarea id="job-description" name="job_description" rows="4" maxlength="1500" placeholder="Paste the responsibilities or skills you want to practice against."></textarea>
     </div>
 
     <div class="form-row-two">
@@ -81,8 +66,8 @@
   <aside class="card info-sidebar">
     <h2>How Resume Practice Works</h2>
     <ul class="check-list">
-      <li>Questions use experience and project details found in the uploaded resume.</li>
-      <li>Your target role, company, and optional job description help personalize the prompts.</li>
+      <li>Each question refers to an experience or project found in the uploaded resume.</li>
+      <li>No target-role, company, or job-description questions are added.</li>
       <li>Question audio uses your browser's built-in voice. The text remains visible, and you can replay it.</li>
       <li>Use a text-based PDF or DOCX; scanned image-only PDFs cannot be read.</li>
     </ul>

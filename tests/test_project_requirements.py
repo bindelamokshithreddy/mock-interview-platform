@@ -304,7 +304,7 @@ class ResumePracticeTests(unittest.TestCase):
         self.env_patch.stop()
         self.temp_dir.cleanup()
 
-    def test_txt_resume_generates_role_specific_questions(self):
+    def test_txt_resume_questions_use_resume_details_only(self):
         from backend.resume_interviewer import (
             extract_resume_text,
             generate_resume_questions,
@@ -320,17 +320,28 @@ class ResumePracticeTests(unittest.TestCase):
         )
         questions = generate_resume_questions(
             resume_text,
-            target_role="Backend Developer",
-            company="Example Co",
-            job_description="Python APIs and database design",
             count=3,
         )
 
         self.assertEqual(len(questions), 3)
         self.assertIn("Python Flask inventory dashboard", questions[0]["question"])
-        self.assertIn("Backend Developer", questions[0]["question"])
-        self.assertIn("Example Co", questions[0]["question"])
-        self.assertIn("python", questions[0]["keywords"])
+        resume_details = (
+            "Built a Python Flask inventory dashboard for a four-person team",
+            "Reduced report generation time by optimizing database queries",
+        )
+        self.assertTrue(
+            all(
+                any(detail in question["question"] for detail in resume_details)
+                for question in questions
+            )
+        )
+        self.assertTrue(
+            all(
+                keyword in resume_text.lower()
+                for question in questions
+                for keyword in question["keywords"]
+            )
+        )
 
     def test_docx_resume_text_is_extracted(self):
         from io import BytesIO
@@ -372,9 +383,6 @@ class ResumePracticeTests(unittest.TestCase):
             response = client.post(
                 "/resume-practice",
                 data={
-                    "target_role": "Backend Developer",
-                    "company": "Example Co",
-                    "job_description": "Python APIs and database design",
                     "question_count": "3",
                     "mode": "Live",
                     "auto_speak_questions": "1",
@@ -384,6 +392,8 @@ class ResumePracticeTests(unittest.TestCase):
             )
 
             self.assertIn(b'name="resume"', page.data)
+            self.assertNotIn(b'name="target_role"', page.data)
+            self.assertNotIn(b'name="job_description"', page.data)
             self.assertEqual(response.status_code, 302)
             interview_id = int(response.location.rsplit("/", 1)[1])
             interview_page = client.get(response.location)
@@ -393,6 +403,19 @@ class ResumePracticeTests(unittest.TestCase):
         self.assertTrue(interview["summary"]["resume_based"])
         self.assertTrue(interview["summary"]["auto_speak_questions"])
         self.assertEqual(len(interview["summary"]["questions"]), 3)
+        resume_details = (
+            "Built a Python Flask inventory dashboard for a four-person team",
+            "Reduced report generation time by optimizing database queries",
+        )
+        self.assertTrue(
+            all(
+                any(
+                    detail in question["question"]
+                    for detail in resume_details
+                )
+                for question in interview["summary"]["questions"]
+            )
+        )
         self.assertIn(b"Read Question Aloud", interview_page.data)
         self.assertIn(b"autoSpeakQuestions", interview_page.data)
 

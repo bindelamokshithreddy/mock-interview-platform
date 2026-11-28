@@ -103,16 +103,9 @@ def extract_resume_text(filename: str, content: bytes) -> str:
 
 def generate_resume_questions(
     resume_text: str,
-    target_role: str,
-    company: str = "",
-    job_description: str = "",
     count: int = 3,
 ) -> list[dict[str, Any]]:
-    """Build interview questions grounded in resume details and the target role."""
-    role = target_role.strip()
-    if not role:
-        raise ResumeDocumentError("Enter the role you are preparing for.")
-
+    """Build interview questions using only details extracted from the resume."""
     details = _resume_details(resume_text)
     if not details:
         raise ResumeDocumentError(
@@ -120,12 +113,9 @@ def generate_resume_questions(
         )
 
     safe_count = max(1, min(int(count), 5))
-    company_clause = f" at {company.strip()}" if company.strip() else ""
-    job_topics = _keywords(job_description)[:3]
     question_templates = [
         lambda detail: (
-            f'Your resume mentions "{detail}". For the {role} role{company_clause}, '
-            "what was your contribution and the outcome?"
+            f'Your resume mentions "{detail}". What was your contribution and the outcome?'
         ),
         lambda detail: (
             f'What was the most challenging part of "{detail}", and how did you address it?'
@@ -134,15 +124,10 @@ def generate_resume_questions(
             f'How did you measure the success of "{detail}", and what would you improve?'
         ),
         lambda detail: (
-            f'How does your experience with "{detail}" prepare you for the '
-            f"{role} role{company_clause}?"
+            f'What skills did you use to accomplish "{detail}"?'
         ),
         lambda detail: (
-            f'The role highlights {", ".join(job_topics)}. How does "{detail}" '
-            f"demonstrate your fit for the {role} role{company_clause}?"
-            if job_topics
-            else f'What did you learn from "{detail}" that you would apply in the '
-            f"{role} role{company_clause}?"
+            f'What would you improve if you revisited "{detail}"?'
         ),
     ]
 
@@ -158,9 +143,7 @@ def generate_resume_questions(
                     "Explain your specific contribution, the challenge, the actions you took, "
                     "and the result."
                 ),
-                "keywords": _keywords(
-                    f"{detail} {role} {company} {job_description}"
-                )[:12],
+                "keywords": _keywords(detail)[:12],
                 "sample_demo_answer": (
                     "A strong answer would describe your personal contribution, the challenge, "
                     "the action you took, and a clear outcome."

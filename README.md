@@ -26,7 +26,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
    - Dashboard includes average, best, and latest overall scores, completed interview history, and an adaptive practice recommendation with skill trends.
 7. **Resume-based Practice (`templates/resume_setup.html`, `backend/resume_interviewer.py`)**
-   - Upload a PDF, DOCX, or TXT resume, add target-role details, and generate local resume-specific questions with optional browser voice playback. The original resume file is not saved.
+   - Upload a PDF, DOCX, or TXT resume to generate questions using only experience and project details extracted from it, with optional browser voice playback. The original resume file is not saved.
 
 ## Architecture & Data
 

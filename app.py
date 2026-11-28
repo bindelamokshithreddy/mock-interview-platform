@@ -184,16 +184,6 @@ def resume_practice() -> Any:
     if request.method == "GET":
         return render_template("resume_setup.html")
 
-    target_role = request.form.get("target_role", "").strip()
-    company = request.form.get("company", "").strip()
-    job_description = request.form.get("job_description", "").strip()
-    if not target_role or len(target_role) > 100:
-        flash("Enter a target role using 1 to 100 characters.", "error")
-        return redirect(url_for("resume_practice"))
-    if len(company) > 100 or len(job_description) > 1500:
-        flash("Company must be 100 characters or fewer and job details 1,500 or fewer.", "error")
-        return redirect(url_for("resume_practice"))
-
     resume_file = request.files.get("resume")
     if resume_file is None or not resume_file.filename:
         flash("Choose a PDF, DOCX, or TXT resume to continue.", "error")
@@ -214,9 +204,6 @@ def resume_practice() -> Any:
         resume_text = extract_resume_text(resume_file.filename, resume_content)
         questions = generate_resume_questions(
             resume_text,
-            target_role=target_role,
-            company=company,
-            job_description=job_description,
             count=question_count,
         )
     except ResumeDocumentError as error:
