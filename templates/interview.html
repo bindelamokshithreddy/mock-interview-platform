@@ -125,5 +125,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/interview.js') }}"></script>
+<script src="{{ url_for('static', filename='js/interview.js', v=asset_version('js/interview.js')) }}"></script>
 {% endblock %}

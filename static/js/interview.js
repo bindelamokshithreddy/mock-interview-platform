@@ -74,9 +74,7 @@
   let cameraStream = null;
   let frameSampleInterval = null;
   const attentionWarningSamples = 2;
-  const attentionWarningClearSamples = 1;
   let offCameraSamples = 0;
-  let facingCameraSamples = 0;
   const captureCanvas = document.createElement("canvas");
   captureCanvas.width = 320;
   captureCanvas.height = 240;
@@ -89,7 +87,6 @@
 
   function clearAttentionWarning() {
     offCameraSamples = 0;
-    facingCameraSamples = 0;
     attentionWarningEl.hidden = true;
     attentionWarningEl.textContent = "";
   }
@@ -100,23 +97,11 @@
       return;
     }
 
-    const faceFullyVisible =
-      metrics.face_fully_visible === undefined
-        ? metrics.face_visible
-        : metrics.face_fully_visible;
-    if (faceFullyVisible) {
-      offCameraSamples = 0;
-      if (attentionWarningEl.hidden) {
-        facingCameraSamples = 0;
-        return;
-      }
-
-      facingCameraSamples += 1;
-      if (facingCameraSamples >= attentionWarningClearSamples) clearAttentionWarning();
+    if (metrics.face_visible) {
+      clearAttentionWarning();
       return;
     }
 
-    facingCameraSamples = 0;
     offCameraSamples = Math.min(offCameraSamples + 1, attentionWarningSamples);
     if (offCameraSamples >= attentionWarningSamples && attentionWarningEl.hidden) {
       attentionWarningEl.textContent =

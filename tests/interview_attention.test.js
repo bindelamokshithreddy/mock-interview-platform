@@ -137,14 +137,12 @@ async function waitForCameraStartup() {
 const facingAway = {
   analyzed: true,
   face_visible: true,
-  face_fully_visible: true,
   facing_camera: false,
   head_centered: false,
 };
 const facingCamera = {
   analyzed: true,
   face_visible: true,
-  face_fully_visible: true,
   facing_camera: true,
   head_centered: true,
 };
@@ -171,11 +169,12 @@ test("does not warn for a visible face that is turned or off-center", async () =
   assert.equal(harness.elements.get("save-next-btn").disabled, false);
 });
 
-test("warns for a frame-cut face and clears when the full face returns", async () => {
+test("warns when face is lost and clears immediately when detected again", async () => {
   const harness = createInterviewHarness([
     facingCamera,
+    { analyzed: true, face_visible: false },
+    { analyzed: true, face_visible: false },
     { analyzed: true, face_visible: true, face_fully_visible: false },
-    { analyzed: true, face_visible: false, face_fully_visible: false },
     facingCamera,
   ]);
   const warning = harness.elements.get("attention-warning");
@@ -215,8 +214,8 @@ test("speaks the first interview question automatically when enabled", () => {
 
 test("does not warn when the frame could not be analyzed", async () => {
   const harness = createInterviewHarness([
-    { analyzed: false, face_visible: false, face_fully_visible: false },
-    { analyzed: false, face_visible: false, face_fully_visible: false },
+    { analyzed: false, face_visible: false },
+    { analyzed: false, face_visible: false },
   ]);
   const warning = harness.elements.get("attention-warning");
 

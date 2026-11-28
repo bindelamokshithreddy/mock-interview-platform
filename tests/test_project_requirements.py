@@ -10,7 +10,6 @@ import numpy as np
 from backend.auth import authenticate_user, register_user
 from backend.nonverbal_analyzer import (
     NonVerbalAnalyzer,
-    _face_box_is_fully_in_frame,
     aggregate_nonverbal_metrics,
 )
 from backend.verbal_analyzer import analyze_verbal_answer
@@ -199,6 +198,33 @@ class AuthenticationPersistenceTests(unittest.TestCase):
             with client.session_transaction() as session:
                 self.assertFalse(session.permanent)
 
+    def test_registered_account_can_sign_out_and_sign_back_in(self):
+        from app import app as flask_app
+
+        with flask_app.test_client() as client:
+            registration = client.post(
+                "/auth/register",
+                data={
+                    "full_name": "Test User",
+                    "email": "Person@Example.com",
+                    "password": "secret123",
+                },
+            )
+            self.assertEqual(registration.status_code, 302)
+            self.assertIn("/dashboard", registration.headers["Location"])
+
+            client.post("/auth/logout")
+            login = client.post(
+                "/auth/login",
+                data={
+                    "email": "person@example.com",
+                    "password": "secret123",
+                },
+            )
+
+        self.assertEqual(login.status_code, 302)
+        self.assertIn("/dashboard", login.headers["Location"])
+
 
 class AdaptivePracticeRouteTests(unittest.TestCase):
     def setUp(self):
@@ -254,6 +280,13 @@ class AdaptivePracticeRouteTests(unittest.TestCase):
         self.assertEqual(summary["practice_focus"], "Question relevance")
         self.assertTrue(summary["auto_speak_questions"])
         self.assertIn(b'"autoSpeakQuestions": true', interview_page.data)
+        script_version = os.stat(
+            os.path.join(flask_app.static_folder, "js", "interview.js")
+        ).st_mtime_ns
+        self.assertIn(
+            f"/static/js/interview.js?v={script_version}".encode(),
+            interview_page.data,
+        )
 
 
 class ResumePracticeTests(unittest.TestCase):
@@ -388,11 +421,6 @@ class ResumePracticeTests(unittest.TestCase):
 
 
 class VerbalAnalyzerTests(unittest.TestCase):
-    def test_face_visibility_only_fails_when_detection_box_touches_frame_edge(self):
-        self.assertTrue(_face_box_is_fully_in_frame(0.1, 0.1, 0.9, 0.9))
-        self.assertFalse(_face_box_is_fully_in_frame(0.0, 0.1, 0.9, 0.9))
-        self.assertFalse(_face_box_is_fully_in_frame(0.1, 0.1, 1.0, 0.9))
-
     def test_counts_requested_so_filler(self):
         result = analyze_verbal_answer(
             "So, I organized the work, so we delivered on schedule.",

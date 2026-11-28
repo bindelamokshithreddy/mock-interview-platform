@@ -25,15 +25,6 @@ DISCLAIMER = (
 )
 
 
-def _face_box_is_fully_in_frame(
-    left: float,
-    top: float,
-    right: float,
-    bottom: float,
-) -> bool:
-    return left > 0.0 and top > 0.0 and right < 1.0 and bottom < 1.0
-
-
 try:
     import cv2  # type: ignore
 except Exception:  # pragma: no cover
@@ -204,7 +195,6 @@ class NonVerbalAnalyzer:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
         face_visible = False
-        face_fully_visible = False
         facing_camera = False
         head_centered = False
         head_offset = None
@@ -221,12 +211,6 @@ class NonVerbalAnalyzer:
                     cx = (bbox.origin_x + bbox.width / 2.0) / max(1, width)
                     cy = (bbox.origin_y + bbox.height / 2.0) / max(1, height)
                     face_visible = True
-                    face_fully_visible = _face_box_is_fully_in_frame(
-                        bbox.origin_x / max(1, width),
-                        bbox.origin_y / max(1, height),
-                        (bbox.origin_x + bbox.width) / max(1, width),
-                        (bbox.origin_y + bbox.height) / max(1, height),
-                    )
                     head_offset = round(float(abs(cx - 0.5)), 3)
                     head_centered = abs(cx - 0.5) <= 0.18 and 0.18 <= cy <= 0.72
 
@@ -254,12 +238,6 @@ class NonVerbalAnalyzer:
                     cx = bbox.xmin + bbox.width / 2.0
                     cy = bbox.ymin + bbox.height / 2.0
                     face_visible = True
-                    face_fully_visible = _face_box_is_fully_in_frame(
-                        bbox.xmin,
-                        bbox.ymin,
-                        bbox.xmin + bbox.width,
-                        bbox.ymin + bbox.height,
-                    )
                     head_offset = round(float(abs(cx - 0.5)), 3)
                     head_centered = abs(cx - 0.5) <= 0.18 and 0.18 <= cy <= 0.72
 
@@ -286,12 +264,6 @@ class NonVerbalAnalyzer:
                 x, y, w, h = max(faces, key=lambda b: b[2] * b[3])
                 face_box = (x, y, w, h)
                 face_visible = True
-                face_fully_visible = _face_box_is_fully_in_frame(
-                    x / max(1, width),
-                    y / max(1, height),
-                    (x + w) / max(1, width),
-                    (y + h) / max(1, height),
-                )
                 cx = (x + w / 2.0) / max(1, width)
                 cy = (y + h / 2.0) / max(1, height)
                 head_offset = round(float(abs(cx - 0.5)), 3)
@@ -347,7 +319,6 @@ class NonVerbalAnalyzer:
             "analyzed": True,
             "engine": self._engine_name,
             "face_visible": bool(face_visible),
-            "face_fully_visible": bool(face_fully_visible),
             "facing_camera": bool(facing_camera),
             "head_centered": bool(head_centered),
             "posture_aligned": posture_aligned,
