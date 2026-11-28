@@ -566,5 +566,20 @@ class DashboardStatsTests(unittest.TestCase):
         self.assertEqual(recommendation["focus"], "Build your baseline")
 
 
+class StaticAssetVersioningTests(unittest.TestCase):
+    def test_stylesheet_url_includes_its_file_modification_version(self):
+        from app import app as flask_app
+
+        with flask_app.test_client() as client:
+            response = client.get("/")
+
+        stylesheet_path = os.path.join(flask_app.static_folder, "css", "style.css")
+        version = os.stat(stylesheet_path).st_mtime_ns
+        self.assertIn(
+            f"/static/css/style.css?v={version}".encode(),
+            response.data,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

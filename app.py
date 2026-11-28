@@ -83,7 +83,14 @@ def handle_oversized_request(error: RequestEntityTooLarge) -> Any:
 @app.context_processor
 def inject_user() -> dict[str, Any]:
     """Expose the active user to all Jinja templates."""
-    return {"current_user": get_current_user()}
+    return {
+        "current_user": get_current_user(),
+        "asset_version": asset_version,
+    }
+
+
+def asset_version(filename: str) -> int:
+    return os.stat(os.path.join(BASE_DIR, "static", filename)).st_mtime_ns
 
 
 @app.route("/")
