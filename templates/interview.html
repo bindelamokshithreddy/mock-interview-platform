@@ -34,6 +34,11 @@
       <p class="question-tip" id="question-tip"></p>
     </div>
 
+    <div class="control-bar question-audio-controls">
+      <button type="button" class="btn btn-secondary btn-sm" id="question-audio-btn">Read Question Aloud</button>
+      <span class="hint" id="question-audio-status" role="status" aria-live="polite"></span>
+    </div>
+
     <div class="control-bar">
       <button type="button" class="btn btn-primary" id="start-mic-btn">Start Answering (Mic)</button>
       <button type="button" class="btn btn-secondary" id="stop-mic-btn" disabled>Stop Mic</button>
@@ -113,6 +118,7 @@
     "mode": interview.mode,
     "questions": questions,
     "existingAnswers": existing_answers,
+    "autoSpeakQuestions": auto_speak_questions,
     "reportUrl": url_for('report_page', interview_id=interview.id)
   }|tojson }}
 </script>

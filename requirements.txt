@@ -5,3 +5,4 @@ opencv-python-headless>=4.9.0
 mediapipe>=0.10.14
 numpy>=1.26.0,<3.0.0
 psycopg[binary]>=3.2,<4.0.0
+pypdf>=5.0.0,<7.0.0

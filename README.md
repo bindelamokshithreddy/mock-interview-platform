@@ -23,13 +23,15 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
 6. **Feedback Report & Dashboard (`templates/report.html`, `templates/dashboard.html`, `static/js/charts.js`)**
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
    - Dashboard includes average, best, and latest overall scores, completed interview history, and an adaptive practice recommendation with skill trends.
+7. **Resume-based Practice (`templates/resume_setup.html`, `backend/resume_interviewer.py`)**
+   - Upload a PDF, DOCX, or TXT resume, add target-role details, and generate local resume-specific questions with optional browser voice playback. The original resume file is not saved.
 
 ## Architecture & Data
 
 - `app.py` provides Flask page routes, authenticated JSON endpoints, and report aggregation.
-- `backend/` contains authentication, categorized question generation, and local verbal/non-verbal analysis.
+- `backend/` contains authentication, categorized and resume-based question generation, and local verbal/non-verbal analysis.
 - `database.py` creates the `users`, `interviews`, and `interview_answers` tables on startup. It uses PostgreSQL when `DATABASE_URL` is set and SQLite otherwise. Passwords are stored as salted hashes.
-- `templates/` contains the shared layout and landing, authentication, setup, interview, dashboard, and report pages. `static/` contains responsive CSS, browser interaction code, and the local Chart.js library.
+- `templates/` contains the shared layout and landing, authentication, setup, resume practice, interview, dashboard, and report pages. `static/` contains responsive CSS, browser interaction code, and the local Chart.js library.
 - Webcam frames are analyzed in memory and are not saved as image files. `uploads/` is created for optional future uploads; `models/` holds the local MediaPipe models.
 - The health endpoint is `GET /api/health`.
 

@@ -17,6 +17,7 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from backend.auth import (
     authenticate_user,
@@ -27,6 +28,12 @@ from backend.auth import (
 from backend.nonverbal_analyzer import DISCLAIMER as NONVERBAL_DISCLAIMER
 from backend.nonverbal_analyzer import aggregate_nonverbal_metrics, analyzer as nv_analyzer
 from backend.questions import CATEGORIES, generate_questions
+from backend.resume_interviewer import (
+    MAX_RESUME_BYTES,
+    ResumeDocumentError,
+    extract_resume_text,
+    generate_resume_questions,
+)
 from backend.verbal_analyzer import analyze_verbal_answer
 from database import (
     complete_interview,
@@ -57,11 +64,20 @@ app = Flask(
 )
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32)
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+app.config["MAX_CONTENT_LENGTH"] = MAX_RESUME_BYTES + 256 * 1024
 
 # Ensure uploads/models directories and SQLite database exist automatically.
 os.makedirs(os.path.join(BASE_DIR, "uploads"), exist_ok=True)
 os.makedirs(os.path.join(BASE_DIR, "models"), exist_ok=True)
 init_db()
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_oversized_request(error: RequestEntityTooLarge) -> Any:
+    if request.path == "/resume-practice":
+        flash("The resume upload exceeds the 5 MB limit.", "error")
+        return redirect(url_for("resume_practice"))
+    return error
 
 
 @app.context_processor
@@ -151,6 +167,83 @@ def dashboard() -> Any:
     return render_template("dashboard.html", stats=stats)
 
 
+@app.route("/resume-practice", methods=["GET", "POST"])
+@login_required
+def resume_practice() -> Any:
+    """Create an interview using details extracted from an uploaded resume."""
+    user = get_current_user()
+    assert user is not None
+
+    if request.method == "GET":
+        return render_template("resume_setup.html")
+
+    target_role = request.form.get("target_role", "").strip()
+    company = request.form.get("company", "").strip()
+    job_description = request.form.get("job_description", "").strip()
+    if not target_role or len(target_role) > 100:
+        flash("Enter a target role using 1 to 100 characters.", "error")
+        return redirect(url_for("resume_practice"))
+    if len(company) > 100 or len(job_description) > 1500:
+        flash("Company must be 100 characters or fewer and job details 1,500 or fewer.", "error")
+        return redirect(url_for("resume_practice"))
+
+    resume_file = request.files.get("resume")
+    if resume_file is None or not resume_file.filename:
+        flash("Choose a PDF, DOCX, or TXT resume to continue.", "error")
+        return redirect(url_for("resume_practice"))
+    resume_content = resume_file.stream.read(MAX_RESUME_BYTES + 1)
+    if len(resume_content) > MAX_RESUME_BYTES:
+        flash("Resume files must be 5 MB or smaller.", "error")
+        return redirect(url_for("resume_practice"))
+
+    try:
+        question_count = int(request.form.get("question_count", "3"))
+    except ValueError:
+        question_count = 3
+    if question_count not in (3, 4, 5):
+        question_count = 3
+
+    try:
+        resume_text = extract_resume_text(resume_file.filename, resume_content)
+        questions = generate_resume_questions(
+            resume_text,
+            target_role=target_role,
+            company=company,
+            job_description=job_description,
+            count=question_count,
+        )
+    except ResumeDocumentError as error:
+        flash(str(error), "error")
+        return redirect(url_for("resume_practice"))
+
+    mode = request.form.get("mode", "Live")
+    if mode not in ("Live", "Demo"):
+        mode = "Live"
+    auto_speak_questions = request.form.get("auto_speak_questions") == "1"
+    interview_id = create_interview(
+        user_id=user["id"],
+        category="Resume-Based Interview",
+        total_questions=len(questions),
+        mode=mode,
+    )
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE interviews SET summary_json = ? WHERE id = ?",
+            (
+                json.dumps(
+                    {
+                        "questions": questions,
+                        "practice_focus": "Resume-based practice",
+                        "resume_based": True,
+                        "auto_speak_questions": auto_speak_questions,
+                    }
+                ),
+                interview_id,
+            ),
+        )
+    return redirect(url_for("interview_page", interview_id=interview_id))
+
+
 @app.route("/setup", methods=["GET", "POST"])
 @login_required
 def setup_page() -> Any:
@@ -233,6 +326,9 @@ def interview_page(interview_id: int) -> Any:
         nonverbal_engine=nv_analyzer.engine_name,
         nonverbal_disclaimer=NONVERBAL_DISCLAIMER,
         practice_focus=interview.get("summary", {}).get("practice_focus", ""),
+        auto_speak_questions=bool(
+            interview.get("summary", {}).get("auto_speak_questions", False)
+        ),
     )
 
 

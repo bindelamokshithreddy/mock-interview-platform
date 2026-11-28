@@ -33,6 +33,8 @@
   const qProgress = document.getElementById("question-progress");
   const qText = document.getElementById("question-text");
   const qTip = document.getElementById("question-tip");
+  const questionAudioBtn = document.getElementById("question-audio-btn");
+  const questionAudioStatusEl = document.getElementById("question-audio-status");
   const timerBadge = document.getElementById("answer-timer");
   const transcriptEl = document.getElementById("answer-transcript");
   const speechStatusEl = document.getElementById("speech-status");
@@ -58,6 +60,9 @@
 
   // Media & Speech State
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const questionAudioSupported =
+    typeof window.speechSynthesis !== "undefined" &&
+    typeof window.SpeechSynthesisUtterance === "function";
   let recognition = null;
   let isRecording = false;
   let timerInterval = null;
@@ -74,6 +79,34 @@
     alertEl.hidden = false;
     alertEl.className = `alert alert-${variant}`;
     alertEl.textContent = message;
+  }
+
+  function speakCurrentQuestion() {
+    const question = questions[currentIndex];
+    if (!question) return;
+    if (!questionAudioSupported) {
+      questionAudioStatusEl.textContent = "Question audio is not supported by this browser.";
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new window.SpeechSynthesisUtterance(question.question);
+    utterance.onstart = () => {
+      questionAudioStatusEl.textContent = "Reading the question aloud...";
+    };
+    utterance.onend = () => {
+      questionAudioStatusEl.textContent = "Question audio finished.";
+    };
+    utterance.onerror = () => {
+      questionAudioStatusEl.textContent = "Audio could not play. You can read the question or retry.";
+    };
+
+    try {
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      console.error("Could not start question audio.", error);
+      questionAudioStatusEl.textContent = "Audio could not start. You can read the question or retry.";
+    }
   }
 
   function formatSeconds(totalSecs) {
@@ -95,6 +128,7 @@
 
   function renderQuestion(index) {
     if (!questions.length) return;
+    if (questionAudioSupported) window.speechSynthesis.cancel();
     currentIndex = Math.max(0, Math.min(index, questions.length - 1));
     const q = questions[currentIndex];
     const draft = draftState[currentIndex];
@@ -110,6 +144,7 @@
     saveNextBtn.textContent =
       currentIndex === questions.length - 1 ? "Save & Finish Interview" : "Save & Next Question";
     modeBadge.textContent = `Mode: ${currentMode}`;
+    if (config.autoSpeakQuestions) speakCurrentQuestion();
 
     if (currentMode === "Demo") {
       nvFaceEl.textContent = "Simulated (95%)";
@@ -493,7 +528,17 @@
   });
 
   finishBtn.addEventListener("click", finishInterview);
-  window.addEventListener("beforeunload", stopWebcam);
+  questionAudioBtn.disabled = !questionAudioSupported;
+  questionAudioStatusEl.textContent = questionAudioSupported
+    ? config.autoSpeakQuestions
+      ? "Questions will be read aloud automatically."
+      : "Select Read Question Aloud to hear this question."
+    : "Question audio is not supported by this browser.";
+  questionAudioBtn.addEventListener("click", speakCurrentQuestion);
+  window.addEventListener("beforeunload", () => {
+    stopWebcam();
+    if (questionAudioSupported) window.speechSynthesis.cancel();
+  });
 
   renderQuestion(0);
 })();

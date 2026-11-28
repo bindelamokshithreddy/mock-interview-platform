@@ -56,6 +56,15 @@
   >Practice {{ stats.practice_recommendation.category }}</a>
 </section>
 
+<section class="card section-block" aria-labelledby="resume-practice-title">
+  <div class="section-header">
+    <span class="eyebrow">Personalized Interview</span>
+    <h2 id="resume-practice-title">Practice with your resume</h2>
+    <p>Upload a resume, add a target role, and get questions based on your experience. Questions can be read aloud.</p>
+  </div>
+  <a href="{{ url_for('resume_practice') }}" class="btn btn-primary">Prepare from Resume</a>
+</section>
+
 <section class="card chart-card">
   <div class="question-meta">
     <div>

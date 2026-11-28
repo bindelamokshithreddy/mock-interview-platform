@@ -14,6 +14,7 @@ from database import (
     DuplicateEmailError,
     create_user,
     get_connection,
+    get_interview,
     get_user_dashboard_stats,
     init_db,
 )
@@ -245,6 +246,137 @@ class AdaptivePracticeRouteTests(unittest.TestCase):
                 "SELECT summary_json FROM interviews WHERE id = 1"
             ).fetchone()[0]
         self.assertEqual(json.loads(summary_json)["practice_focus"], "Question relevance")
+
+
+class ResumePracticeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.temp_dir.name, "resume-practice.db")
+        self.env_patch = patch.dict(
+            os.environ,
+            {"MOCK_INTERVIEW_DB_PATH": self.db_path, "DATABASE_URL": ""},
+        )
+        self.env_patch.start()
+        init_db()
+
+    def tearDown(self):
+        self.env_patch.stop()
+        self.temp_dir.cleanup()
+
+    def test_txt_resume_generates_role_specific_questions(self):
+        from backend.resume_interviewer import (
+            extract_resume_text,
+            generate_resume_questions,
+        )
+
+        resume_text = extract_resume_text(
+            "resume.txt",
+            (
+                b"Jordan Lee\nExperience\n"
+                b"Built a Python Flask inventory dashboard for a four-person team.\n"
+                b"Reduced report generation time by optimizing database queries."
+            ),
+        )
+        questions = generate_resume_questions(
+            resume_text,
+            target_role="Backend Developer",
+            company="Example Co",
+            job_description="Python APIs and database design",
+            count=3,
+        )
+
+        self.assertEqual(len(questions), 3)
+        self.assertIn("Python Flask inventory dashboard", questions[0]["question"])
+        self.assertIn("Backend Developer", questions[0]["question"])
+        self.assertIn("Example Co", questions[0]["question"])
+        self.assertIn("python", questions[0]["keywords"])
+
+    def test_docx_resume_text_is_extracted(self):
+        from io import BytesIO
+        from zipfile import ZipFile
+
+        from backend.resume_interviewer import extract_resume_text
+
+        content = BytesIO()
+        document_xml = (
+            b'<w:document xmlns:w="http://schemas.openxmlformats.org/'
+            b'wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'
+            b"Developed a reporting dashboard and improved weekly delivery time."
+            b"</w:t></w:r></w:p></w:body></w:document>"
+        )
+        with ZipFile(content, "w") as document:
+            document.writestr("word/document.xml", document_xml)
+
+        text = extract_resume_text("resume.docx", content.getvalue())
+
+        self.assertIn("Developed a reporting dashboard", text)
+
+    def test_resume_upload_creates_interview_with_questions_and_auto_voice(self):
+        from io import BytesIO
+
+        from app import app as flask_app
+
+        user_id = create_user("Resume Tester", "resume@example.com", "hashed")
+        resume_content = (
+            b"Jordan Lee\nExperience\n"
+            b"Built a Python Flask inventory dashboard for a four-person team.\n"
+            b"Reduced report generation time by optimizing database queries."
+        )
+
+        with flask_app.test_client() as client:
+            with client.session_transaction() as session:
+                session["user_id"] = user_id
+
+            page = client.get("/resume-practice")
+            response = client.post(
+                "/resume-practice",
+                data={
+                    "target_role": "Backend Developer",
+                    "company": "Example Co",
+                    "job_description": "Python APIs and database design",
+                    "question_count": "3",
+                    "mode": "Live",
+                    "auto_speak_questions": "1",
+                    "resume": (BytesIO(resume_content), "resume.txt"),
+                },
+                content_type="multipart/form-data",
+            )
+
+            self.assertIn(b'name="resume"', page.data)
+            self.assertEqual(response.status_code, 302)
+            interview_id = int(response.location.rsplit("/", 1)[1])
+            interview_page = client.get(response.location)
+
+        interview = get_interview(interview_id, user_id=user_id)
+        self.assertEqual(interview["category"], "Resume-Based Interview")
+        self.assertTrue(interview["summary"]["resume_based"])
+        self.assertTrue(interview["summary"]["auto_speak_questions"])
+        self.assertEqual(len(interview["summary"]["questions"]), 3)
+        self.assertIn(b"Read Question Aloud", interview_page.data)
+        self.assertIn(b"autoSpeakQuestions", interview_page.data)
+
+    def test_rejects_unsupported_resume_file_types(self):
+        from backend.resume_interviewer import (
+            ResumeDocumentError,
+            extract_resume_text,
+        )
+
+        with self.assertRaises(ResumeDocumentError):
+            extract_resume_text("resume.rtf", b"Some resume content")
+
+    def test_malformed_pdf_and_docx_return_readable_errors(self):
+        from backend.resume_interviewer import (
+            ResumeDocumentError,
+            extract_resume_text,
+        )
+
+        for filename, content in (
+            ("resume.pdf", b"not a PDF"),
+            ("resume.docx", b"not a DOCX archive"),
+        ):
+            with self.subTest(filename=filename):
+                with self.assertRaises(ResumeDocumentError):
+                    extract_resume_text(filename, content)
 
 
 class VerbalAnalyzerTests(unittest.TestCase):
