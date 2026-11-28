@@ -123,6 +123,18 @@ class NonVerbalAnalyzer:
         else:
             self._engine_name = "Basic Fallback"
 
+    def _disable_mediapipe(self, error: Exception) -> None:
+        logger.warning("MediaPipe frame analysis failed; using OpenCV fallback: %s", error)
+        self._tasks_face = None
+        self._tasks_pose = None
+        self._mp_face = None
+        self._mp_pose = None
+        self._engine_name = (
+            "OpenCV Basic Analysis"
+            if self._face_cascade is not None
+            else "Basic Fallback (MediaPipe runtime failure)"
+        )
+
     @property
     def engine_name(self) -> str:
         self._ensure_initialized()
@@ -189,52 +201,58 @@ class NonVerbalAnalyzer:
 
         # A. MediaPipe Tasks FaceDetector
         if self._tasks_face is not None and mp is not None:
-            mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-            face_res = self._tasks_face.detect(mp_img)
-            if face_res and face_res.detections:
-                det = face_res.detections[0]
-                bbox = det.bounding_box
-                cx = (bbox.origin_x + bbox.width / 2.0) / max(1, width)
-                cy = (bbox.origin_y + bbox.height / 2.0) / max(1, height)
-                face_visible = True
-                head_offset = round(float(abs(cx - 0.5)), 3)
-                head_centered = abs(cx - 0.5) <= 0.18 and 0.18 <= cy <= 0.72
+            try:
+                mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                face_res = self._tasks_face.detect(mp_img)
+                if face_res and face_res.detections:
+                    det = face_res.detections[0]
+                    bbox = det.bounding_box
+                    cx = (bbox.origin_x + bbox.width / 2.0) / max(1, width)
+                    cy = (bbox.origin_y + bbox.height / 2.0) / max(1, height)
+                    face_visible = True
+                    head_offset = round(float(abs(cx - 0.5)), 3)
+                    head_centered = abs(cx - 0.5) <= 0.18 and 0.18 <= cy <= 0.72
 
-                kps = getattr(det, "keypoints", None) or []
-                if len(kps) >= 3:
-                    right_eye_x = kps[0].x
-                    left_eye_x = kps[1].x
-                    nose_x = kps[2].x
-                    eye_mid = (right_eye_x + left_eye_x) / 2.0
-                    eye_span = max(0.02, abs(left_eye_x - right_eye_x))
-                    yaw_ratio = abs(nose_x - eye_mid) / eye_span
-                    facing_camera = yaw_ratio <= 0.35 and head_centered
-                else:
-                    facing_camera = head_centered
+                    kps = getattr(det, "keypoints", None) or []
+                    if len(kps) >= 3:
+                        right_eye_x = kps[0].x
+                        left_eye_x = kps[1].x
+                        nose_x = kps[2].x
+                        eye_mid = (right_eye_x + left_eye_x) / 2.0
+                        eye_span = max(0.02, abs(left_eye_x - right_eye_x))
+                        yaw_ratio = abs(nose_x - eye_mid) / eye_span
+                        facing_camera = yaw_ratio <= 0.35 and head_centered
+                    else:
+                        facing_camera = head_centered
+            except Exception as exc:
+                self._disable_mediapipe(exc)
 
         # B. Legacy MediaPipe FaceDetection
         elif self._mp_face is not None:
-            face_res = self._mp_face.process(rgb)
-            if face_res and face_res.detections:
-                det = face_res.detections[0]
-                bbox = det.location_data.relative_bounding_box
-                cx = bbox.xmin + bbox.width / 2.0
-                cy = bbox.ymin + bbox.height / 2.0
-                face_visible = True
-                head_offset = round(float(abs(cx - 0.5)), 3)
-                head_centered = abs(cx - 0.5) <= 0.18 and 0.18 <= cy <= 0.72
+            try:
+                face_res = self._mp_face.process(rgb)
+                if face_res and face_res.detections:
+                    det = face_res.detections[0]
+                    bbox = det.location_data.relative_bounding_box
+                    cx = bbox.xmin + bbox.width / 2.0
+                    cy = bbox.ymin + bbox.height / 2.0
+                    face_visible = True
+                    head_offset = round(float(abs(cx - 0.5)), 3)
+                    head_centered = abs(cx - 0.5) <= 0.18 and 0.18 <= cy <= 0.72
 
-                kps = det.location_data.relative_keypoints
-                if len(kps) >= 3:
-                    right_eye_x = kps[0].x
-                    left_eye_x = kps[1].x
-                    nose_x = kps[2].x
-                    eye_mid = (right_eye_x + left_eye_x) / 2.0
-                    eye_span = max(0.02, abs(left_eye_x - right_eye_x))
-                    yaw_ratio = abs(nose_x - eye_mid) / eye_span
-                    facing_camera = yaw_ratio <= 0.35 and head_centered
-                else:
-                    facing_camera = head_centered
+                    kps = det.location_data.relative_keypoints
+                    if len(kps) >= 3:
+                        right_eye_x = kps[0].x
+                        left_eye_x = kps[1].x
+                        nose_x = kps[2].x
+                        eye_mid = (right_eye_x + left_eye_x) / 2.0
+                        eye_span = max(0.02, abs(left_eye_x - right_eye_x))
+                        yaw_ratio = abs(nose_x - eye_mid) / eye_span
+                        facing_camera = yaw_ratio <= 0.35 and head_centered
+                    else:
+                        facing_camera = head_centered
+            except Exception as exc:
+                self._disable_mediapipe(exc)
 
         # C. OpenCV Haar Cascade fallback
         if not face_visible and self._face_cascade is not None:
@@ -261,31 +279,37 @@ class NonVerbalAnalyzer:
         posture_aligned: bool | None = None
         shoulder_tilt: float | None = None
         if self._tasks_pose is not None and mp is not None:
-            mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-            pose_res = self._tasks_pose.detect(mp_img)
-            if pose_res and pose_res.pose_landmarks:
-                lms = pose_res.pose_landmarks[0]
-                if len(lms) > 12:
+            try:
+                mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                pose_res = self._tasks_pose.detect(mp_img)
+                if pose_res and pose_res.pose_landmarks:
+                    lms = pose_res.pose_landmarks[0]
+                    if len(lms) > 12:
+                        left_sh = lms[11]
+                        right_sh = lms[12]
+                        vis_l = getattr(left_sh, "visibility", 1.0)
+                        vis_r = getattr(right_sh, "visibility", 1.0)
+                        if (vis_l is None or vis_l > 0.45) and (vis_r is None or vis_r > 0.45):
+                            tilt = abs(left_sh.y - right_sh.y)
+                            shoulder_tilt = round(float(tilt), 3)
+                            shoulder_mid_x = (left_sh.x + right_sh.x) / 2.0
+                            posture_aligned = tilt <= 0.055 and abs(shoulder_mid_x - 0.5) <= 0.2
+            except Exception as exc:
+                self._disable_mediapipe(exc)
+        elif self._mp_pose is not None:
+            try:
+                pose_res = self._mp_pose.process(rgb)
+                if pose_res and pose_res.pose_landmarks:
+                    lms = pose_res.pose_landmarks.landmark
                     left_sh = lms[11]
                     right_sh = lms[12]
-                    vis_l = getattr(left_sh, "visibility", 1.0)
-                    vis_r = getattr(right_sh, "visibility", 1.0)
-                    if (vis_l is None or vis_l > 0.45) and (vis_r is None or vis_r > 0.45):
+                    if left_sh.visibility > 0.45 and right_sh.visibility > 0.45:
                         tilt = abs(left_sh.y - right_sh.y)
                         shoulder_tilt = round(float(tilt), 3)
                         shoulder_mid_x = (left_sh.x + right_sh.x) / 2.0
                         posture_aligned = tilt <= 0.055 and abs(shoulder_mid_x - 0.5) <= 0.2
-        elif self._mp_pose is not None:
-            pose_res = self._mp_pose.process(rgb)
-            if pose_res and pose_res.pose_landmarks:
-                lms = pose_res.pose_landmarks.landmark
-                left_sh = lms[11]
-                right_sh = lms[12]
-                if left_sh.visibility > 0.45 and right_sh.visibility > 0.45:
-                    tilt = abs(left_sh.y - right_sh.y)
-                    shoulder_tilt = round(float(tilt), 3)
-                    shoulder_mid_x = (left_sh.x + right_sh.x) / 2.0
-                    posture_aligned = tilt <= 0.055 and abs(shoulder_mid_x - 0.5) <= 0.2
+            except Exception as exc:
+                self._disable_mediapipe(exc)
 
         if posture_aligned is None and face_visible:
             posture_aligned = head_centered

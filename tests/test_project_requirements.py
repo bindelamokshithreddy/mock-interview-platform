@@ -1,0 +1,145 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+from backend.nonverbal_analyzer import NonVerbalAnalyzer, aggregate_nonverbal_metrics
+from backend.verbal_analyzer import analyze_verbal_answer
+from database import get_connection, get_user_dashboard_stats, init_db
+
+
+class VerbalAnalyzerTests(unittest.TestCase):
+    def test_counts_requested_so_filler(self):
+        result = analyze_verbal_answer(
+            "So, I organized the work, so we delivered on schedule.",
+            0,
+            "Describe how you handle a team deadline.",
+        )
+
+        self.assertEqual(result["filler_details"]["so"], 2)
+
+    def test_grammar_score_penalizes_missing_punctuation_and_lowercase_sentences(self):
+        complete_answer = (
+            "I planned the release with my team. We tested each change and shipped on time."
+        )
+        missing_punctuation = (
+            "I planned the release with my team We tested each change and shipped on time"
+        )
+        lowercase_sentence = (
+            "I planned the release with my team. we tested each change and shipped on time."
+        )
+
+        complete_result = analyze_verbal_answer(complete_answer, 0, "Describe a project.")
+        missing_result = analyze_verbal_answer(missing_punctuation, 0, "Describe a project.")
+        lowercase_result = analyze_verbal_answer(lowercase_sentence, 0, "Describe a project.")
+
+        self.assertGreater(complete_result["grammar_score"], missing_result["grammar_score"])
+        self.assertGreater(complete_result["grammar_score"], lowercase_result["grammar_score"])
+
+    def test_grammar_score_penalizes_excessive_word_repetition(self):
+        clear_answer = (
+            "I planned the release with my team. We identified the delay early, "
+            "divided the work, and tested each change. We shipped on time."
+        )
+        repetitive_answer = ("project " * 28) + "we did this"
+
+        clear_result = analyze_verbal_answer(clear_answer, 0, "Describe a project.")
+        repetitive_result = analyze_verbal_answer(repetitive_answer, 0, "Describe a project.")
+
+        self.assertGreater(clear_result["grammar_score"], repetitive_result["grammar_score"])
+
+    def test_demo_mode_returns_labeled_simulated_visual_metrics(self):
+        result = aggregate_nonverbal_metrics([], mode="Demo")
+
+        self.assertTrue(result["available"])
+        self.assertIn("Simulated", result["mode"])
+        self.assertIn("Demo", result["engine"])
+        self.assertEqual(result["nonverbal_score"], 88.0)
+
+    def test_mediapipe_runtime_failure_falls_back_to_opencv(self):
+        class FakeMediaPipe:
+            class ImageFormat:
+                SRGB = 1
+
+            @staticmethod
+            def Image(**kwargs):
+                return object()
+
+        class FailingDetector:
+            def detect(self, image):
+                raise RuntimeError("model inference failed")
+
+        class EmptyCascade:
+            def detectMultiScale(self, *args, **kwargs):
+                return []
+
+        analyzer = NonVerbalAnalyzer()
+        analyzer._initialized = True
+        analyzer._engine_name = "MediaPipe + OpenCV"
+        analyzer._tasks_face = FailingDetector()
+        analyzer._face_cascade = EmptyCascade()
+
+        with patch("backend.nonverbal_analyzer.mp", FakeMediaPipe):
+            result = analyzer.analyze_bgr_frame(np.zeros((64, 64, 3), dtype=np.uint8))
+
+        self.assertTrue(result["analyzed"])
+        self.assertEqual(result["engine"], "OpenCV Basic Analysis")
+
+
+class DashboardStatsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.temp_dir.name, "test.db")
+        self.env_patch = patch.dict(
+            os.environ, {"MOCK_INTERVIEW_DB_PATH": self.db_path}
+        )
+        self.env_patch.start()
+        init_db(self.db_path)
+
+    def tearDown(self):
+        self.env_patch.stop()
+        self.temp_dir.cleanup()
+
+    def test_latest_score_uses_most_recent_completed_interview(self):
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, created_at)
+                VALUES ('Test User', 'test@example.com', 'hash', '2026-01-01 00:00:00')
+                """
+            )
+            conn.executemany(
+                """
+                INSERT INTO interviews (
+                    user_id, category, mode, status, total_questions,
+                    overall_score, verbal_score, nonverbal_score,
+                    summary_json, started_at, completed_at
+                )
+                VALUES (1, 'HR Interview', 'Live', 'completed', 3, ?, 70, 0, '{}', ?, ?)
+                """,
+                [
+                    (72, "2026-01-01 10:00:00", "2026-01-01 10:10:00"),
+                    (91, "2026-01-01 09:00:00", "2026-01-01 09:30:00"),
+                ],
+            )
+
+        stats = get_user_dashboard_stats(1)
+
+        self.assertEqual(stats["latest_overall"], 72)
+
+    def test_latest_score_is_empty_when_no_interviews_are_completed(self):
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, created_at)
+                VALUES ('Test User', 'test@example.com', 'hash', '2026-01-01 00:00:00')
+                """
+            )
+
+        self.assertIsNone(get_user_dashboard_stats(1)["latest_overall"])
+
+
+if __name__ == "__main__":
+    unittest.main()

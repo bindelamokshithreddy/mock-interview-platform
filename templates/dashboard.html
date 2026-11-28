@@ -28,6 +28,16 @@
     <span class="stat-label">Best Overall Score</span>
     <span class="stat-value">{{ stats.best_score }}%</span>
   </div>
+  <div class="stat-card">
+    <span class="stat-label">Latest Overall Score</span>
+    <span class="stat-value">
+      {% if stats.latest_overall is not none %}
+        {{ stats.latest_overall }}%
+      {% else %}
+        —
+      {% endif %}
+    </span>
+  </div>
 </section>
 
 <section class="card chart-card">

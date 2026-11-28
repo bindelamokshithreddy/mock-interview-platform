@@ -22,6 +22,16 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Explicitly measures visible camera framing indicators only — it does **not** claim to detect emotions or internal confidence.
 6. **Feedback Report & Dashboard (`templates/report.html`, `templates/dashboard.html`, `static/js/charts.js`)**
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
+   - Dashboard includes average, best, and latest overall scores plus completed interview history.
+
+## Architecture & Data
+
+- `app.py` provides Flask page routes, authenticated JSON endpoints, and report aggregation.
+- `backend/` contains authentication, categorized question generation, and local verbal/non-verbal analysis.
+- `database.py` creates the `users`, `interviews`, and `interview_answers` SQLite tables on startup. Passwords are stored as salted hashes.
+- `templates/` contains the shared layout and landing, authentication, setup, interview, dashboard, and report pages. `static/` contains responsive CSS, browser interaction code, and the local Chart.js library.
+- Webcam frames are analyzed in memory and are not saved as image files. `uploads/` is created for optional future uploads; `models/` holds the local MediaPipe models.
+- The health endpoint is `GET /api/health`.
 
 ---
 
@@ -103,3 +113,11 @@ GitHub stores this project's source code; it does not run the Flask server. To p
 4. Wait for the build and deploy to finish, then open the HTTPS URL Render provides.
 
 The free service uses temporary storage. The SQLite database and registered accounts can be lost when the service restarts or redeploys, so the 30-day signed-in session only works while that account still exists. Do not use this setup for important or sensitive user data. Use a persistent database before relying on hosted data.
+
+## Troubleshooting
+
+- **Forgotten login after a restart:** Check that `FLASK_SECRET_KEY` is configured and unchanged. Render's generated environment value in `render.yaml` is intended to remain stable across deploys. A valid cookie cannot restore an account if the temporary SQLite database was cleared.
+- **Account or interview history disappeared on Render:** This free deployment stores SQLite on temporary disk. Use a persistent database or persistent disk for data that must survive restarts.
+- **Microphone or webcam unavailable:** Allow the relevant browser permission and use HTTPS (or localhost). If speech recognition is unavailable, type the answer; use Demo Mode to exercise the sample-answer and report flow without hardware.
+- **No camera feedback:** The webcam is opt-in. Enable it from the interview room; the app reports visible framing/posture indicators only and does not infer emotion or confidence.
+- **Dashboard chart is missing:** Confirm the local Chart.js asset loads. Numeric scores and interview history remain available if the chart cannot render.

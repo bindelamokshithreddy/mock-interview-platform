@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import re
 from typing import Any
 
@@ -14,6 +15,7 @@ SINGLE_FILLERS = [
     "basically",
     "actually",
     "literally",
+    "so",
 ]
 
 PHRASE_FILLERS = [
@@ -150,6 +152,16 @@ def analyze_verbal_answer(
     avg_sentence_len = word_count / sentence_count
     unique_ratio = len(set(words)) / max(1, word_count)
     repeated_pairs = sum(1 for i in range(len(words) - 1) if words[i] == words[i + 1])
+    lowercase_sentence_starts = len(re.findall(r"(?<=[.!?])\s+[a-z]", clean_text))
+    missing_terminal_punctuation = (
+        word_count >= 12 and re.search(r"[.!?][\"')\]]?\s*$", clean_text) is None
+    )
+    content_words = [
+        word for word in words if word not in STOPWORDS and word not in SINGLE_FILLERS
+    ]
+    content_counts = Counter(content_words)
+    repeated_content_count = sum(count - 1 for count in content_counts.values() if count > 1)
+    repetition_ratio = repeated_content_count / max(1, len(content_words))
 
     grammar_score = 85.0
     if word_count < 12:
@@ -164,6 +176,14 @@ def analyze_verbal_answer(
         grammar_score -= min(18.0, repeated_pairs * 6.0)
     if clean_text[0].islower():
         grammar_score -= 4.0
+    if lowercase_sentence_starts:
+        grammar_score -= min(9.0, lowercase_sentence_starts * 3.0)
+    if missing_terminal_punctuation:
+        grammar_score -= 4.0
+    if word_count >= 25 and repetition_ratio >= 0.35:
+        grammar_score -= 10.0
+    elif word_count >= 25 and repetition_ratio >= 0.22:
+        grammar_score -= 5.0
     grammar_score = max(25.0, min(100.0, grammar_score))
 
     # 5. Relevance against question & expected topic keywords

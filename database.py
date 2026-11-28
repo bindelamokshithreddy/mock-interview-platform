@@ -323,6 +323,11 @@ def get_user_dashboard_stats(user_id: int) -> dict[str, Any]:
         if total_completed
         else 0.0
     )
+    latest_interview = max(
+        completed,
+        key=lambda item: item.get("completed_at") or item["started_at"],
+        default=None,
+    )
 
     chart_labels = [
         f"#{idx + 1} ({item['category'].replace(' Interview', '')})"
@@ -338,6 +343,7 @@ def get_user_dashboard_stats(user_id: int) -> dict[str, Any]:
         "average_verbal": avg_verbal,
         "average_nonverbal": avg_nonverbal,
         "best_score": best_score,
+        "latest_overall": latest_interview["overall_score"] if latest_interview else None,
         "recent_interviews": completed,
         "chart": {
             "labels": chart_labels,
