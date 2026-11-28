@@ -2,70 +2,142 @@
 {% block title %}AI Mock Interview Platform — Practice &amp; Feedback{% endblock %}
 
 {% block content %}
-<section class="hero-card">
+<section class="hero-card" aria-labelledby="landing-heading">
   <div class="hero-content">
-    <span class="eyebrow">Student Placement &amp; Interview Practice</span>
-    <h1>AI-Powered Mock Interview Platform for Personalized Verbal and Non-Verbal Feedback</h1>
+    <span class="eyebrow">Your next interview starts here</span>
+    <h1 id="landing-heading">Show up ready.<br><span class="hero-heading-accent">Speak with confidence.</span></h1>
     <p class="hero-subtitle">
-      Practice HR, Technical, and General interviews in your browser. Get instant feedback on
-      speaking speed, filler words, clarity, answer relevance, and basic camera framing—all running locally without paid APIs.
+      Practice with realistic questions, get helpful feedback on your answers, and build confidence at your own pace.
     </p>
     <div class="hero-actions">
       {% if current_user %}
         <a href="{{ url_for('setup_page') }}" class="btn btn-primary">Start a Mock Interview</a>
-        <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Open Dashboard</a>
+        <a href="{{ url_for('resume_practice') }}" class="btn btn-secondary">Practice from My Resume</a>
       {% else %}
-        <a href="{{ url_for('auth_page', mode='register') }}" class="btn btn-primary">Create Free Account</a>
-        <a href="{{ url_for('auth_page', mode='login') }}" class="btn btn-secondary">Sign In</a>
+        <a href="{{ url_for('auth_page', mode='register') }}" class="btn btn-primary">Start Practicing Free</a>
+        <a href="{{ url_for('auth_page', mode='login') }}" class="btn btn-secondary">I Have an Account</a>
       {% endif %}
     </div>
+    <ul class="hero-proof" aria-label="Practice highlights">
+      <li>No paid AI APIs</li>
+      <li>Resume-based questions</li>
+      <li>Camera checks are optional</li>
+    </ul>
   </div>
 
-  <div class="hero-highlights">
-    <div class="mini-stat-card">
-      <span class="mini-label">Verbal Analysis</span>
-      <strong>WPM, Fillers &amp; Relevance</strong>
-      <p>Measures pacing, filler words ("um", "uh", "like"), grammar clarity, and keyword relevance.</p>
+  <div class="hero-visual" aria-hidden="true">
+    <div class="preview-orbit preview-orbit-one"></div>
+    <div class="preview-orbit preview-orbit-two"></div>
+    <div class="preview-float preview-float-top">
+      <span class="preview-float-icon">✓</span>
+      <span><strong>Made for you</strong><small>Questions from your resume</small></span>
     </div>
-    <div class="mini-stat-card">
-      <span class="mini-label">Non-Verbal Indicators</span>
-      <strong>OpenCV &amp; MediaPipe</strong>
-      <p>Checks face visibility, camera orientation, head centering, and basic shoulder posture.</p>
+    <div class="preview-window">
+      <div class="preview-topbar">
+        <span class="preview-brand"><span class="preview-brand-mark">M</span> Practice room</span>
+        <span class="preview-label"><span class="preview-live-dot"></span> SESSION PREVIEW</span>
+      </div>
+      <div class="preview-content">
+        <div class="preview-question-meta">
+          <span>YOUR NEXT QUESTION</span>
+          <span>02 <i>/ 05</i></span>
+        </div>
+        <p class="preview-question">Tell me about a project you’re proud of.</p>
+        <div class="preview-progress"><span></span></div>
+        <div class="preview-feedback">
+          <div class="pace-ring"><span>142</span><small>WPM</small></div>
+          <div class="pace-copy"><strong>Speaking pace</strong><span>Clear and steady</span></div>
+          <span class="pace-status">On track</span>
+        </div>
+        <div class="preview-waveform">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="preview-wave-caption"><span>Answer practice</span><span>Feedback after each session</span></div>
+      </div>
     </div>
-    <div class="mini-stat-card">
-      <span class="mini-label">Progress Tracking</span>
-      <strong>SQLite &amp; Chart.js</strong>
-      <p>Saves every session report and tracks your improvement across interviews over time.</p>
+    <div class="preview-float preview-float-bottom">
+      <span class="preview-score-icon" aria-hidden="true">↗</span>
+      <span><strong>Keep improving</strong><small>See your progress over time</small></span>
     </div>
   </div>
 </section>
 
-<section class="section-block">
+<section class="section-block features-section" id="features" aria-labelledby="features-heading">
   <div class="section-header">
-    <h2>How It Works</h2>
-    <p>Four clear steps from setup to personalized feedback.</p>
+    <span class="eyebrow">A little practice goes a long way</span>
+    <h2 id="features-heading">Everything you need to feel prepared</h2>
+    <p>Build interview skills with simple tools that help you focus on what matters.</p>
   </div>
-  <div class="card-grid">
-    <article class="card">
-      <span class="step-pill">Step 1</span>
-      <h3>Choose Your Category</h3>
-      <p>Select HR, Technical, or General Interview and choose how many questions to practice.</p>
+  <div class="feature-grid">
+    <article class="feature-card">
+      <span class="feature-icon feature-icon-purple" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4v4h4M8.5 13h7M8.5 16.5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </span>
+      <h3>Practice for your role</h3>
+      <p>Choose HR, technical, or general questions—or tailor practice using your resume and target role.</p>
     </article>
-    <article class="card">
-      <span class="step-pill">Step 2</span>
-      <h3>Answer One Question at a Time</h3>
-      <p>Speak with your microphone via Web Speech API or switch to typed/Demo Mode if hardware is unavailable.</p>
+    <article class="feature-card">
+      <span class="feature-icon feature-icon-blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5v17M8.5 7v10M5 9.5v5M15.5 7v10M19 9.5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </span>
+      <h3>Get useful feedback</h3>
+      <p>Review speaking pace, filler words, answer length, clarity, and how closely your answer matches the question.</p>
     </article>
-    <article class="card">
-      <span class="step-pill">Step 3</span>
-      <h3>Optional Webcam Framing Check</h3>
-      <p>Browser permissions are requested only when you start. Local OpenCV/MediaPipe evaluates visible framing.</p>
+    <article class="feature-card">
+      <span class="feature-icon feature-icon-teal" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="6" width="12.5" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="m16 10 4.5-2.5v9L16 14" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      </span>
+      <h3>Camera on your terms</h3>
+      <p>Opt in to basic framing and head-orientation feedback. Your camera stays off until you choose to enable it.</p>
     </article>
-    <article class="card">
-      <span class="step-pill">Step 4</span>
-      <h3>Review Your Report &amp; Progress</h3>
-      <p>Inspect strengths, improvement areas, actionable suggestions, and historical score charts.</p>
+    <article class="feature-card">
+      <span class="feature-icon feature-icon-gold" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 19.5h16M6.5 16V11M12 16V6.5M17.5 16V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m5.5 8 5-3 5 1.5 3-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <h3>See your progress</h3>
+      <p>Each completed session comes with a report so you can revisit feedback and track your practice over time.</p>
     </article>
   </div>
+</section>
+
+<section class="section-block how-section" aria-labelledby="how-heading">
+  <div class="section-header">
+    <span class="eyebrow">Simple from the first click</span>
+    <h2 id="how-heading">Your practice, in four steps</h2>
+  </div>
+  <div class="steps-grid">
+    <article class="step-card">
+      <span class="step-number">01</span>
+      <div><h3>Pick your focus</h3><p>Choose an interview type or add your resume and target role.</p></div>
+    </article>
+    <article class="step-card">
+      <span class="step-number">02</span>
+      <div><h3>Answer at your pace</h3><p>Speak or type, with one question on screen at a time.</p></div>
+    </article>
+    <article class="step-card">
+      <span class="step-number">03</span>
+      <div><h3>Get clear feedback</h3><p>See what worked and where you can improve next time.</p></div>
+    </article>
+    <article class="step-card">
+      <span class="step-number">04</span>
+      <div><h3>Build your confidence</h3><p>Practice again and follow your progress across sessions.</p></div>
+    </article>
+  </div>
+</section>
+
+<section class="closing-cta" aria-labelledby="closing-heading">
+  <div>
+    <span class="eyebrow">You’ve got this</span>
+    <h2 id="closing-heading">Turn “I hope I’m ready” into “I’ve practiced for this.”</h2>
+    <p>A few minutes of practice can make the next interview feel more familiar.</p>
+  </div>
+  {% if current_user %}
+    <a href="{{ url_for('setup_page') }}" class="btn btn-primary">Start Practicing</a>
+  {% else %}
+    <a href="{{ url_for('auth_page', mode='register') }}" class="btn btn-primary">Create Your Free Account</a>
+  {% endif %}
 </section>
 {% endblock %}
