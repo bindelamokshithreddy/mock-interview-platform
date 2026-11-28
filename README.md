@@ -7,7 +7,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
 ## Features & Modules
 
 1. **User Authentication & Profile (`backend/auth.py`, `database.py`)**
-   - Student registration and login with salted password hashing (`werkzeug.security`) stored in PostgreSQL when `DATABASE_URL` is configured, or SQLite for local development.
+   - Student registration and login with salted password hashing (`werkzeug.security`) stored in PostgreSQL when `DATABASE_URL` is configured, or SQLite for local development. Login can optionally keep the signed-in session active for 30 days without storing the password.
 2. **Interview Setup (`backend/questions.py`)**
    - Choose **HR Interview**, **Technical Interview**, or **General Interview**, configure 3–5 questions, and select Live or Demo mode.
 3. **Mock Interview Room (`templates/interview.html`, `static/js/interview.js`)**

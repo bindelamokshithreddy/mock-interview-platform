@@ -154,6 +154,46 @@ class AuthenticationPersistenceTests(unittest.TestCase):
             with client.session_transaction() as session:
                 self.assertNotIn("user_id", session)
 
+    def test_remember_me_checkbox_creates_a_persistent_login_session(self):
+        from app import app as flask_app
+
+        created, _, _ = register_user("Test User", "person@example.com", "secret123")
+        self.assertTrue(created)
+
+        with flask_app.test_client() as client:
+            login_page = client.get("/auth?mode=login")
+            response = client.post(
+                "/auth/login",
+                data={
+                    "email": "person@example.com",
+                    "password": "secret123",
+                    "remember_me": "1",
+                },
+            )
+
+            self.assertIn(b'name="remember_me"', login_page.data)
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("Expires=", response.headers["Set-Cookie"])
+            with client.session_transaction() as session:
+                self.assertTrue(session.permanent)
+
+    def test_login_without_remember_me_uses_a_browser_session_cookie(self):
+        from app import app as flask_app
+
+        created, _, _ = register_user("Test User", "person@example.com", "secret123")
+        self.assertTrue(created)
+
+        with flask_app.test_client() as client:
+            response = client.post(
+                "/auth/login",
+                data={"email": "person@example.com", "password": "secret123"},
+            )
+
+            self.assertEqual(response.status_code, 302)
+            self.assertNotIn("Expires=", response.headers["Set-Cookie"])
+            with client.session_transaction() as session:
+                self.assertFalse(session.permanent)
+
 
 class AdaptivePracticeRouteTests(unittest.TestCase):
     def setUp(self):

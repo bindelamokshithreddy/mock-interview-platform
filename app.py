@@ -116,6 +116,7 @@ def handle_login() -> Any:
     """Authenticate an existing user and redirect to dashboard."""
     email = request.form.get("email", "")
     password = request.form.get("password", "")
+    remember_me = request.form.get("remember_me") == "1"
 
     ok, message, user = authenticate_user(email, password)
     if not ok or user is None:
@@ -123,7 +124,7 @@ def handle_login() -> Any:
         return redirect(url_for("auth_page", mode="login"))
 
     session["user_id"] = user["id"]
-    session.permanent = True
+    session.permanent = remember_me
     flash(f"Welcome back, {user['full_name']}!", "success")
     next_url = request.args.get("next") or url_for("dashboard")
     if not next_url.startswith("/"):
