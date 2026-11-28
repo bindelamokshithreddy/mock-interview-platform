@@ -74,6 +74,7 @@
   let cameraStream = null;
   let frameSampleInterval = null;
   const attentionWarningSamples = 2;
+  const attentionWarningClearSamples = 1;
   let offCameraSamples = 0;
   let facingCameraSamples = 0;
   const captureCanvas = document.createElement("canvas");
@@ -107,7 +108,7 @@
       }
 
       facingCameraSamples += 1;
-      if (facingCameraSamples >= attentionWarningSamples) clearAttentionWarning();
+      if (facingCameraSamples >= attentionWarningClearSamples) clearAttentionWarning();
       return;
     }
 

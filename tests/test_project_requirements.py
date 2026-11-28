@@ -235,6 +235,7 @@ class AdaptivePracticeRouteTests(unittest.TestCase):
                     "practice_focus": "Question relevance",
                 },
             )
+            interview_page = client.get(interview_response.location)
 
         self.assertIn(b'value="Technical Interview" checked', setup_response.data)
         self.assertIn(b"Your practice focus:", setup_response.data)
@@ -245,7 +246,10 @@ class AdaptivePracticeRouteTests(unittest.TestCase):
             summary_json = conn.execute(
                 "SELECT summary_json FROM interviews WHERE id = 1"
             ).fetchone()[0]
-        self.assertEqual(json.loads(summary_json)["practice_focus"], "Question relevance")
+        summary = json.loads(summary_json)
+        self.assertEqual(summary["practice_focus"], "Question relevance")
+        self.assertTrue(summary["auto_speak_questions"])
+        self.assertIn(b'"autoSpeakQuestions": true', interview_page.data)
 
 
 class ResumePracticeTests(unittest.TestCase):

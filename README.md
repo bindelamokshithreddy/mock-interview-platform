@@ -12,6 +12,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Choose **HR Interview**, **Technical Interview**, or **General Interview**, configure 3–5 questions, and select Live or Demo mode.
 3. **Mock Interview Room (`templates/interview.html`, `static/js/interview.js`)**
    - Displays one question at a time with guidance tips and an answer timer.
+   - Automatically reads each question aloud using browser speech; the interview room button can replay it.
    - Requests camera permission when a Live interview begins and microphone permission when the user starts answering. Demo Mode does not request camera access.
    - Gracefully falls back to editable typed answers or **Demo Mode** if camera, microphone, or Web Speech API is unavailable.
 4. **Verbal Feedback (`backend/verbal_analyzer.py`)**

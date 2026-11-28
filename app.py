@@ -286,7 +286,13 @@ def setup_page() -> Any:
             conn.execute(
                 "UPDATE interviews SET summary_json = ? WHERE id = ?",
                 (
-                    json.dumps({"questions": questions, "practice_focus": practice_focus}),
+                    json.dumps(
+                        {
+                            "questions": questions,
+                            "practice_focus": practice_focus,
+                            "auto_speak_questions": True,
+                        }
+                    ),
                     interview_id,
                 ),
             )
@@ -334,7 +340,7 @@ def interview_page(interview_id: int) -> Any:
         nonverbal_disclaimer=NONVERBAL_DISCLAIMER,
         practice_focus=interview.get("summary", {}).get("practice_focus", ""),
         auto_speak_questions=bool(
-            interview.get("summary", {}).get("auto_speak_questions", False)
+            interview.get("summary", {}).get("auto_speak_questions", True)
         ),
     )
 
