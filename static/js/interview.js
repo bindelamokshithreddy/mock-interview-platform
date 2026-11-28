@@ -74,6 +74,7 @@
   let cameraStream = null;
   let frameSampleInterval = null;
   let frameAnalysisInFlight = false;
+  let frameAnalysisPending = false;
   const attentionWarningSamples = 2;
   let offCameraSamples = 0;
   const captureCanvas = document.createElement("canvas");
@@ -310,7 +311,12 @@
   }
 
   async function sampleAndAnalyzeFrame() {
-    if (frameAnalysisInFlight || !cameraStream || webcamVideo.readyState < 2) return;
+    if (!cameraStream || webcamVideo.readyState < 2) return;
+    if (frameAnalysisInFlight) {
+      frameAnalysisPending = true;
+      return;
+    }
+
     const ctx = captureCanvas.getContext("2d");
     if (!ctx) return;
 
@@ -341,12 +347,19 @@
       // Ignore transient frame failures without interrupting the user
     } finally {
       frameAnalysisInFlight = false;
+      if (frameAnalysisPending) {
+        frameAnalysisPending = false;
+        if (cameraStream && currentMode === "Live") {
+          void sampleAndAnalyzeFrame();
+        }
+      }
     }
   }
 
   function stopWebcam() {
     clearInterval(frameSampleInterval);
     frameSampleInterval = null;
+    frameAnalysisPending = false;
     clearAttentionWarning();
     if (cameraStream) {
       cameraStream.getTracks().forEach((track) => track.stop());

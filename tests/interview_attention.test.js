@@ -216,19 +216,21 @@ test("serializes frame analysis so stale frames cannot restore a cleared warning
   await waitForCameraStartup();
   const firstFrame = harness.timeouts[0]();
   await harness.intervals[0]();
-  await harness.intervals[0]();
   assert.equal(pendingResponses.length, 1);
 
   pendingResponses[0](response({ analyzed: true, face_visible: false }));
   await firstFrame;
-  const secondFrame = harness.intervals[0]();
-  pendingResponses[1](response({ analyzed: true, face_visible: false }));
-  await secondFrame;
-  assert.equal(warning.hidden, false);
+  harness.intervals[0]();
+  await harness.intervals[0]();
+  assert.equal(pendingResponses.length, 2);
 
-  const recoveredFrame = harness.intervals[0]();
+  pendingResponses[1](response({ analyzed: true, face_visible: false }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(warning.hidden, false);
+  assert.equal(pendingResponses.length, 3);
+
   pendingResponses[2](response(facingCamera));
-  await recoveredFrame;
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(warning.hidden, true);
 });
 
