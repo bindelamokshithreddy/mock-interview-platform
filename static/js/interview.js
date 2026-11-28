@@ -29,6 +29,7 @@
 
   // UI Elements
   const alertEl = document.getElementById("room-alert");
+  const attentionWarningEl = document.getElementById("attention-warning");
   const modeBadge = document.getElementById("mode-badge");
   const qProgress = document.getElementById("question-progress");
   const qText = document.getElementById("question-text");
@@ -71,6 +72,9 @@
 
   let cameraStream = null;
   let frameSampleInterval = null;
+  const attentionWarningSamples = 2;
+  let offCameraSamples = 0;
+  let facingCameraSamples = 0;
   const captureCanvas = document.createElement("canvas");
   captureCanvas.width = 320;
   captureCanvas.height = 240;
@@ -79,6 +83,42 @@
     alertEl.hidden = false;
     alertEl.className = `alert alert-${variant}`;
     alertEl.textContent = message;
+  }
+
+  function clearAttentionWarning() {
+    attentionWarningEl.hidden = true;
+    attentionWarningEl.textContent = "";
+    offCameraSamples = 0;
+    facingCameraSamples = 0;
+  }
+
+  function updateAttentionWarning(metrics) {
+    if (!metrics.analyzed) {
+      clearAttentionWarning();
+      return;
+    }
+
+    if (metrics.face_visible && metrics.facing_camera) {
+      offCameraSamples = 0;
+      if (attentionWarningEl.hidden) {
+        facingCameraSamples = 0;
+        return;
+      }
+
+      facingCameraSamples += 1;
+      if (facingCameraSamples >= attentionWarningSamples) {
+        clearAttentionWarning();
+      }
+      return;
+    }
+
+    facingCameraSamples = 0;
+    offCameraSamples = Math.min(offCameraSamples + 1, attentionWarningSamples);
+    if (offCameraSamples >= attentionWarningSamples && attentionWarningEl.hidden) {
+      attentionWarningEl.textContent =
+        "Please keep your face in frame and look toward the screen/camera while answering.";
+      attentionWarningEl.hidden = false;
+    }
   }
 
   function speakCurrentQuestion() {
@@ -283,7 +323,9 @@
       });
       if (!res.ok) return;
       const metrics = await res.json();
+      if (!cameraStream || currentMode !== "Live") return;
       draftState[currentIndex].frameResults.push(metrics);
+      updateAttentionWarning(metrics);
 
       nvFaceEl.textContent = metrics.face_visible ? "Visible" : "Not detected";
       nvFacingEl.textContent = metrics.facing_camera ? "Yes" : "Look at lens";
@@ -299,6 +341,7 @@
   function stopWebcam() {
     clearInterval(frameSampleInterval);
     frameSampleInterval = null;
+    clearAttentionWarning();
     if (cameraStream) {
       cameraStream.getTracks().forEach((track) => track.stop());
       cameraStream = null;

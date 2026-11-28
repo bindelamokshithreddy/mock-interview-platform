@@ -20,8 +20,8 @@ MODELS_DIR = os.path.join(BASE_DIR, "models")
 
 DISCLAIMER = (
     "Non-verbal analysis measures visible camera indicators only (face visibility, "
-    "head framing, camera orientation, and basic posture). It does not detect actual "
-    "emotions or true confidence."
+    "head framing, approximate head direction toward the camera, and basic posture. "
+    "It does not measure exact eye gaze or detect emotions or true confidence."
 )
 
 try:
