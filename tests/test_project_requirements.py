@@ -8,7 +8,11 @@ from unittest.mock import patch
 import numpy as np
 
 from backend.auth import authenticate_user, register_user
-from backend.nonverbal_analyzer import NonVerbalAnalyzer, aggregate_nonverbal_metrics
+from backend.nonverbal_analyzer import (
+    NonVerbalAnalyzer,
+    _face_box_is_fully_in_frame,
+    aggregate_nonverbal_metrics,
+)
 from backend.verbal_analyzer import analyze_verbal_answer
 from database import (
     DuplicateEmailError,
@@ -384,6 +388,11 @@ class ResumePracticeTests(unittest.TestCase):
 
 
 class VerbalAnalyzerTests(unittest.TestCase):
+    def test_face_visibility_only_fails_when_detection_box_touches_frame_edge(self):
+        self.assertTrue(_face_box_is_fully_in_frame(0.1, 0.1, 0.9, 0.9))
+        self.assertFalse(_face_box_is_fully_in_frame(0.0, 0.1, 0.9, 0.9))
+        self.assertFalse(_face_box_is_fully_in_frame(0.1, 0.1, 1.0, 0.9))
+
     def test_counts_requested_so_filler(self):
         result = analyze_verbal_answer(
             "So, I organized the work, so we delivered on schedule.",

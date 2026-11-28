@@ -137,22 +137,22 @@ async function waitForCameraStartup() {
 const facingAway = {
   analyzed: true,
   face_visible: true,
+  face_fully_visible: true,
   facing_camera: false,
   head_centered: false,
 };
 const facingCamera = {
   analyzed: true,
   face_visible: true,
+  face_fully_visible: true,
   facing_camera: true,
   head_centered: true,
 };
 
-test("shows a reminder after sustained face loss without interrupting the interview", async () => {
+test("does not warn for a visible face that is turned or off-center", async () => {
   const harness = createInterviewHarness([
     facingAway,
-    { analyzed: true, face_visible: false, facing_camera: false, head_centered: false },
-    facingCamera,
-    facingCamera,
+    facingAway,
   ]);
   const warning = harness.elements.get("attention-warning");
 
@@ -165,18 +165,34 @@ test("shows a reminder after sustained face loss without interrupting the interv
   assert.equal(warning.hidden, true);
 
   await harness.intervals[0]();
-  assert.equal(warning.hidden, false);
-  assert.match(warning.textContent, /face is not fully visible/i);
+  assert.equal(warning.hidden, true);
   assert.equal(harness.recognitions[0].stopped, undefined);
   assert.equal(harness.elements.get("answer-transcript").disabled, false);
   assert.equal(harness.elements.get("save-next-btn").disabled, false);
+});
+
+test("warns for a frame-cut face and clears when the full face returns", async () => {
+  const harness = createInterviewHarness([
+    facingCamera,
+    { analyzed: true, face_visible: true, face_fully_visible: false },
+    { analyzed: true, face_visible: false, face_fully_visible: false },
+    facingCamera,
+  ]);
+  const warning = harness.elements.get("attention-warning");
+
+  await waitForCameraStartup();
+  await harness.timeouts[0]();
+  await harness.intervals[0]();
+  assert.equal(warning.hidden, true);
+
+  await harness.intervals[0]();
+  assert.equal(warning.hidden, false);
+  assert.match(warning.textContent, /whole face is visible/i);
 
   await harness.intervals[0]();
   assert.equal(warning.hidden, true);
   assert.equal(harness.elements.get("answer-transcript").disabled, false);
   assert.equal(harness.elements.get("save-next-btn").disabled, false);
-  assert.equal(harness.recognitions.length, 1);
-  assert.equal(harness.recognitions[0].stopped, undefined);
 });
 
 test("does not request the webcam when an interview starts in Demo Mode", async () => {
@@ -199,8 +215,8 @@ test("speaks the first interview question automatically when enabled", () => {
 
 test("does not warn when the frame could not be analyzed", async () => {
   const harness = createInterviewHarness([
-    { analyzed: false, face_visible: false, facing_camera: false },
-    { analyzed: false, face_visible: false, facing_camera: false },
+    { analyzed: false, face_visible: false, face_fully_visible: false },
+    { analyzed: false, face_visible: false, face_fully_visible: false },
   ]);
   const warning = harness.elements.get("attention-warning");
 

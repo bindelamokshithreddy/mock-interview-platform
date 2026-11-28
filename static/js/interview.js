@@ -100,7 +100,11 @@
       return;
     }
 
-    if (metrics.face_visible && metrics.facing_camera && metrics.head_centered) {
+    const faceFullyVisible =
+      metrics.face_fully_visible === undefined
+        ? metrics.face_visible
+        : metrics.face_fully_visible;
+    if (faceFullyVisible) {
       offCameraSamples = 0;
       if (attentionWarningEl.hidden) {
         facingCameraSamples = 0;
@@ -116,7 +120,7 @@
     offCameraSamples = Math.min(offCameraSamples + 1, attentionWarningSamples);
     if (offCameraSamples >= attentionWarningSamples && attentionWarningEl.hidden) {
       attentionWarningEl.textContent =
-        "Your face is not fully visible. Please sit centered and face the camera.";
+        "Your face is not fully inside the frame. Move back so your whole face is visible.";
       attentionWarningEl.hidden = false;
     }
   }
