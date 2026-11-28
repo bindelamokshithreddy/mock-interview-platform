@@ -16,6 +16,12 @@
 
 <div id="room-alert" class="alert alert-info" role="status" aria-live="polite" hidden></div>
 
+{% if practice_focus %}
+  <div class="alert alert-info">
+    <strong>Practice focus:</strong> {{ practice_focus }}
+  </div>
+{% endif %}
+
 <section class="interview-layout">
   <div class="card">
     <div class="question-meta">

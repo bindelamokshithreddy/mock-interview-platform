@@ -299,6 +299,178 @@ def get_user_interviews(user_id: int) -> list[dict[str, Any]]:
     return interviews
 
 
+def _build_practice_recommendation(completed: list[dict[str, Any]]) -> dict[str, Any]:
+    if not completed:
+        return {
+            "category": "HR Interview",
+            "focus": "Build your baseline",
+            "reason": "Complete an interview and your dashboard will identify what to practice next.",
+            "tip": "Use a specific example and finish with the result or what you learned.",
+            "trend": "Your progress trend will appear after your first completed interview.",
+        }
+
+    ordered = sorted(
+        completed,
+        key=lambda item: item.get("completed_at") or item["started_at"],
+    )
+    category_scores: dict[str, list[float]] = {}
+    for interview in ordered:
+        category_scores.setdefault(interview["category"], []).append(
+            float(interview["overall_score"])
+        )
+    recommended_category = min(
+        category_scores,
+        key=lambda category: sum(category_scores[category]) / len(category_scores[category]),
+    )
+    category_average = sum(category_scores[recommended_category]) / len(
+        category_scores[recommended_category]
+    )
+
+    metric_history: dict[str, list[float]] = {
+        "clarity": [],
+        "relevance": [],
+        "answer_length": [],
+        "filler_control": [],
+        "speaking_pace": [],
+    }
+
+    for interview in ordered[-3:]:
+        summary = interview.get("summary", {})
+        for key, summary_key in (("clarity", "avg_grammar"), ("relevance", "avg_relevance")):
+            value = summary.get(summary_key)
+            if value is not None:
+                metric_history[key].append(float(value))
+
+        answered_count = int(summary.get("answered_count", 0) or 0)
+        total_words = int(summary.get("total_words", 0) or 0)
+        total_fillers = int(summary.get("total_fillers", 0) or 0)
+        if answered_count > 0:
+            average_words = total_words / answered_count
+            if 45 <= average_words <= 140:
+                length_score = 95.0
+            elif 30 <= average_words < 45 or 140 < average_words <= 200:
+                length_score = 82.0
+            elif 15 <= average_words < 30:
+                length_score = 60.0
+            elif average_words > 200:
+                length_score = 72.0
+            else:
+                length_score = 38.0
+            metric_history["answer_length"].append(length_score)
+
+        if total_words > 0:
+            filler_ratio = total_fillers / total_words
+            if total_fillers == 0:
+                filler_score = 100.0
+            elif filler_ratio <= 0.03:
+                filler_score = 86.0
+            elif filler_ratio <= 0.06:
+                filler_score = 70.0
+            elif filler_ratio <= 0.10:
+                filler_score = 52.0
+            else:
+                filler_score = 35.0
+            metric_history["filler_control"].append(filler_score)
+
+        average_wpm = float(summary.get("avg_wpm", 0) or 0)
+        if average_wpm > 0:
+            if 110 <= average_wpm <= 160:
+                pace_score = 95.0
+            elif 90 <= average_wpm < 110 or 160 < average_wpm <= 180:
+                pace_score = 80.0
+            elif 70 <= average_wpm < 90 or 180 < average_wpm <= 205:
+                pace_score = 62.0
+            else:
+                pace_score = 45.0
+            metric_history["speaking_pace"].append(pace_score)
+
+    metric_details = {
+        "clarity": (
+            "Answer clarity",
+            "Use short, complete sentences, then close with the result or takeaway.",
+        ),
+        "relevance": (
+            "Question relevance",
+            "Address the key point in the prompt, then support it with one specific example.",
+        ),
+        "answer_length": (
+            "Answer depth",
+            "Use Situation -> Action -> Result, include an outcome, and aim for roughly 45-140 words.",
+        ),
+        "filler_control": (
+            "Filler words",
+            "Replace filler words with a brief pause before your next point.",
+        ),
+        "speaking_pace": (
+            "Speaking pace",
+            "Practice at 110-160 words per minute and pause briefly between key points.",
+        ),
+    }
+    available_metrics = {
+        metric: values for metric, values in metric_history.items() if values
+    }
+
+    if available_metrics:
+        weakest_metric = min(
+            available_metrics,
+            key=lambda metric: sum(available_metrics[metric]) / len(available_metrics[metric]),
+        )
+        metric_scores = available_metrics[weakest_metric]
+        average_score = sum(metric_scores) / len(metric_scores)
+        if average_score < 82:
+            focus, tip = metric_details[weakest_metric]
+            reason = (
+                f"Your recent {focus.lower()} score averaged {average_score:.0f}/100 "
+                f"across {len(metric_scores)} interview(s)."
+            )
+            if len(metric_scores) > 1:
+                change = round(metric_scores[-1] - metric_scores[-2], 1)
+                if change >= 3:
+                    trend = f"Improving: up {change:g} points since your previous practice."
+                elif change <= -3:
+                    trend = f"Needs attention: down {abs(change):g} points since your previous practice."
+                else:
+                    trend = "Holding steady compared with your previous practice."
+            else:
+                trend = "Complete another interview to see whether this skill is improving."
+            return {
+                "category": recommended_category,
+                "focus": focus,
+                "reason": reason,
+                "tip": tip,
+                "trend": trend,
+            }
+
+    category_history = category_scores[recommended_category][-3:]
+    if category_average >= 82:
+        reason = (
+            "Your recent communication measures are strong. Keep building consistency in "
+            f"{recommended_category} (your lowest category average is {category_average:.0f}%)."
+        )
+    else:
+        reason = (
+            f"{recommended_category} is your lowest-scoring category, averaging "
+            f"{category_average:.0f}%."
+        )
+    if len(category_history) > 1:
+        change = round(category_history[-1] - category_history[-2], 1)
+        if change >= 3:
+            trend = f"Improving: up {change:g} points since your previous {recommended_category} interview."
+        elif change <= -3:
+            trend = f"Needs attention: down {abs(change):g} points since your previous {recommended_category} interview."
+        else:
+            trend = "Holding steady compared with your previous interview in this category."
+    else:
+        trend = "Complete another interview in this category to track your progress."
+    return {
+        "category": recommended_category,
+        "focus": "Balanced practice",
+        "reason": reason,
+        "tip": "Use a new example for each question and explain the action you took and its result.",
+        "trend": trend,
+    }
+
+
 def get_user_dashboard_stats(user_id: int) -> dict[str, Any]:
     """Compute aggregate dashboard statistics and chart series for a user."""
     all_interviews = get_user_interviews(user_id)
@@ -348,6 +520,7 @@ def get_user_dashboard_stats(user_id: int) -> dict[str, Any]:
         "best_score": best_score,
         "latest_overall": latest_interview["overall_score"] if latest_interview else None,
         "recent_interviews": completed,
+        "practice_recommendation": _build_practice_recommendation(completed),
         "chart": {
             "labels": chart_labels,
             "overall": chart_overall,

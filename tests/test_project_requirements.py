@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -45,6 +46,58 @@ class AuthenticationPersistenceTests(unittest.TestCase):
         with get_connection() as conn:
             count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         self.assertEqual(count, 1)
+
+
+class AdaptivePracticeRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.temp_dir.name, "practice.db")
+        self.env_patch = patch.dict(os.environ, {"MOCK_INTERVIEW_DB_PATH": self.db_path})
+        self.env_patch.start()
+        init_db()
+
+    def tearDown(self):
+        self.env_patch.stop()
+        self.temp_dir.cleanup()
+
+    def test_recommendation_prefills_setup_and_is_saved_with_interview(self):
+        from app import app as flask_app
+
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, created_at)
+                VALUES ('Test User', 'test@example.com', 'hash', '2026-01-01 00:00:00')
+                """
+            )
+
+        with flask_app.test_client() as client:
+            with client.session_transaction() as session:
+                session["user_id"] = 1
+            setup_response = client.get(
+                "/setup?category=Technical%20Interview&focus=Question%20relevance"
+            )
+            dashboard_response = client.get("/dashboard")
+            interview_response = client.post(
+                "/setup",
+                data={
+                    "category": "Technical Interview",
+                    "question_count": "3",
+                    "mode": "Demo",
+                    "practice_focus": "Question relevance",
+                },
+            )
+
+        self.assertIn(b'value="Technical Interview" checked', setup_response.data)
+        self.assertIn(b"Your practice focus:", setup_response.data)
+        self.assertIn(b"Adaptive Practice", dashboard_response.data)
+        self.assertIn(b"Build your baseline", dashboard_response.data)
+        self.assertEqual(interview_response.status_code, 302)
+        with get_connection() as conn:
+            summary_json = conn.execute(
+                "SELECT summary_json FROM interviews WHERE id = 1"
+            ).fetchone()[0]
+        self.assertEqual(json.loads(summary_json)["practice_focus"], "Question relevance")
 
 
 class VerbalAnalyzerTests(unittest.TestCase):
@@ -176,6 +229,62 @@ class DashboardStatsTests(unittest.TestCase):
             )
 
         self.assertIsNone(get_user_dashboard_stats(1)["latest_overall"])
+
+    def test_dashboard_recommends_weakest_skill_and_tracks_its_change(self):
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, created_at)
+                VALUES ('Test User', 'test@example.com', 'hash', '2026-01-01 00:00:00')
+                """
+            )
+            conn.executemany(
+                """
+                INSERT INTO interviews (
+                    user_id, category, mode, status, total_questions, overall_score,
+                    verbal_score, nonverbal_score, summary_json, started_at, completed_at
+                )
+                VALUES (1, ?, 'Live', 'completed', 3, ?, ?, 0, ?, ?, ?)
+                """,
+                [
+                    (
+                        "HR Interview",
+                        78,
+                        78,
+                        '{"avg_grammar": 88, "avg_relevance": 72, "total_words": 150, "total_fillers": 3, "answered_count": 3, "avg_wpm": 130}',
+                        "2026-01-01 10:00:00",
+                        "2026-01-01 10:10:00",
+                    ),
+                    (
+                        "Technical Interview",
+                        65,
+                        65,
+                        '{"avg_grammar": 82, "avg_relevance": 54, "total_words": 135, "total_fillers": 3, "answered_count": 3, "avg_wpm": 125}',
+                        "2026-01-02 10:00:00",
+                        "2026-01-02 10:10:00",
+                    ),
+                ],
+            )
+
+        recommendation = get_user_dashboard_stats(1)["practice_recommendation"]
+
+        self.assertEqual(recommendation["category"], "Technical Interview")
+        self.assertEqual(recommendation["focus"], "Question relevance")
+        self.assertIn("down 18 points", recommendation["trend"])
+
+    def test_dashboard_offers_baseline_when_no_interviews_are_completed(self):
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, created_at)
+                VALUES ('Test User', 'test@example.com', 'hash', '2026-01-01 00:00:00')
+                """
+            )
+
+        recommendation = get_user_dashboard_stats(1)["practice_recommendation"]
+
+        self.assertEqual(recommendation["category"], "HR Interview")
+        self.assertEqual(recommendation["focus"], "Build your baseline")
 
 
 if __name__ == "__main__":

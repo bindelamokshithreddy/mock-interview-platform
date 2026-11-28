@@ -12,11 +12,17 @@
 
 <section class="setup-grid">
   <form action="{{ url_for('setup_page') }}" method="POST" class="card stack-form">
+    {% if practice_focus %}
+      <div class="alert alert-info">
+        <strong>Your practice focus:</strong> {{ practice_focus }}
+        <input type="hidden" name="practice_focus" value="{{ practice_focus }}">
+      </div>
+    {% endif %}
     <fieldset class="fieldset-clean">
       <legend>1. Select Interview Category</legend>
       <div class="radio-card-grid">
         <label class="radio-card" for="cat-hr">
-          <input type="radio" id="cat-hr" name="category" value="HR Interview" checked>
+          <input type="radio" id="cat-hr" name="category" value="HR Interview" {% if selected_category == 'HR Interview' %}checked{% endif %}>
           <span class="radio-card-body">
             <strong>HR Interview</strong>
             <small>Self-introduction, teamwork, strengths, feedback, and deadlines.</small>
@@ -24,7 +30,7 @@
         </label>
 
         <label class="radio-card" for="cat-tech">
-          <input type="radio" id="cat-tech" name="category" value="Technical Interview">
+          <input type="radio" id="cat-tech" name="category" value="Technical Interview" {% if selected_category == 'Technical Interview' %}checked{% endif %}>
           <span class="radio-card-body">
             <strong>Technical Interview</strong>
             <small>Data structures, REST APIs, SQL keys, OOP, debugging, and performance.</small>
@@ -32,7 +38,7 @@
         </label>
 
         <label class="radio-card" for="cat-gen">
-          <input type="radio" id="cat-gen" name="category" value="General Interview">
+          <input type="radio" id="cat-gen" name="category" value="General Interview" {% if selected_category == 'General Interview' %}checked{% endif %}>
           <span class="radio-card-body">
             <strong>General Interview</strong>
             <small>Projects, learning habits, career goals, and problem-solving approach.</small>

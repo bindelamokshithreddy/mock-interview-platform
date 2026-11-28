@@ -22,7 +22,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Explicitly measures visible camera framing indicators only — it does **not** claim to detect emotions or internal confidence.
 6. **Feedback Report & Dashboard (`templates/report.html`, `templates/dashboard.html`, `static/js/charts.js`)**
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
-   - Dashboard includes average, best, and latest overall scores plus completed interview history.
+   - Dashboard includes average, best, and latest overall scores, completed interview history, and an adaptive practice recommendation with skill trends.
 
 ## Architecture & Data
 

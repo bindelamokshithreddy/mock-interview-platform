@@ -40,6 +40,22 @@
   </div>
 </section>
 
+<section class="card section-block" aria-labelledby="practice-recommendation-title">
+  <div class="section-header">
+    <span class="eyebrow">Adaptive Practice</span>
+    <h2 id="practice-recommendation-title">Your next focus: {{ stats.practice_recommendation.focus }}</h2>
+    <p>{{ stats.practice_recommendation.reason }}</p>
+  </div>
+  <p class="hint">{{ stats.practice_recommendation.trend }}</p>
+  <div class="alert alert-info">
+    <strong>Try this:</strong> {{ stats.practice_recommendation.tip }}
+  </div>
+  <a
+    href="{{ url_for('setup_page', category=stats.practice_recommendation.category, focus=stats.practice_recommendation.focus) }}"
+    class="btn btn-primary"
+  >Practice {{ stats.practice_recommendation.category }}</a>
+</section>
+
 <section class="card chart-card">
   <div class="question-meta">
     <div>

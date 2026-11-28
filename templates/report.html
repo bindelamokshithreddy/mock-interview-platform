@@ -52,6 +52,12 @@
   </div>
 </section>
 
+{% if summary.get('practice_focus') %}
+  <div class="alert alert-info">
+    <strong>Practice focus for this session:</strong> {{ summary.get('practice_focus') }}
+  </div>
+{% endif %}
+
 <section class="report-grid-two">
   <article class="card">
     <h2>Non-Verbal Communication Indicators</h2>

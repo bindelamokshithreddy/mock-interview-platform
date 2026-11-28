@@ -40,6 +40,15 @@ from database import (
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PRACTICE_FOCUSES = {
+    "Build your baseline",
+    "Answer clarity",
+    "Question relevance",
+    "Answer depth",
+    "Filler words",
+    "Speaking pace",
+    "Balanced practice",
+}
 
 app = Flask(
     __name__,
@@ -152,6 +161,9 @@ def setup_page() -> Any:
         category = request.form.get("category", "General Interview")
         if category not in CATEGORIES:
             category = "General Interview"
+        practice_focus = request.form.get("practice_focus", "")
+        if practice_focus not in PRACTICE_FOCUSES:
+            practice_focus = ""
         try:
             question_count = int(request.form.get("question_count", "3"))
         except ValueError:
@@ -172,11 +184,25 @@ def setup_page() -> Any:
         with get_connection() as conn:
             conn.execute(
                 "UPDATE interviews SET summary_json = ? WHERE id = ?",
-                (json.dumps({"questions": questions}), interview_id),
+                (
+                    json.dumps({"questions": questions, "practice_focus": practice_focus}),
+                    interview_id,
+                ),
             )
         return redirect(url_for("interview_page", interview_id=interview_id))
 
-    return render_template("setup.html", categories=CATEGORIES)
+    selected_category = request.args.get("category", "HR Interview")
+    if selected_category not in CATEGORIES:
+        selected_category = "HR Interview"
+    practice_focus = request.args.get("focus", "")
+    if practice_focus not in PRACTICE_FOCUSES:
+        practice_focus = ""
+    return render_template(
+        "setup.html",
+        categories=CATEGORIES,
+        selected_category=selected_category,
+        practice_focus=practice_focus,
+    )
 
 
 @app.route("/interview/<int:interview_id>")
@@ -205,6 +231,7 @@ def interview_page(interview_id: int) -> Any:
         existing_answers=existing_answers,
         nonverbal_engine=nv_analyzer.engine_name,
         nonverbal_disclaimer=NONVERBAL_DISCLAIMER,
+        practice_focus=interview.get("summary", {}).get("practice_focus", ""),
     )
 
 
@@ -391,6 +418,7 @@ def api_complete_interview(interview_id: int) -> Any:
 
     summary = {
         "questions": questions,
+        "practice_focus": interview.get("summary", {}).get("practice_focus", ""),
         "has_nonverbal": has_nonverbal,
         "nonverbal_summary": nonverbal_summary,
         "strengths": strengths[:5],
