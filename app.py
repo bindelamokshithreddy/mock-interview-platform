@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import timedelta
 from typing import Any
 
 from flask import (
@@ -46,6 +47,7 @@ app = Flask(
     static_folder=os.path.join(BASE_DIR, "static"),
 )
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32)
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
 # Ensure uploads/models directories and SQLite database exist automatically.
 os.makedirs(os.path.join(BASE_DIR, "uploads"), exist_ok=True)
@@ -92,6 +94,7 @@ def handle_register() -> Any:
         return redirect(url_for("auth_page", mode="register"))
 
     session["user_id"] = user_id
+    session.permanent = True
     flash("Welcome! Your account has been created.", "success")
     next_url = request.args.get("next") or url_for("dashboard")
     if not next_url.startswith("/"):
@@ -111,6 +114,7 @@ def handle_login() -> Any:
         return redirect(url_for("auth_page", mode="login"))
 
     session["user_id"] = user["id"]
+    session.permanent = True
     flash(f"Welcome back, {user['full_name']}!", "success")
     next_url = request.args.get("next") or url_for("dashboard")
     if not next_url.startswith("/"):

@@ -87,7 +87,7 @@ Then open **http://127.0.0.1:5000** in **Google Chrome** or **Microsoft Edge** (
 
 > **Note:** On browsers without Web Speech API (e.g., Firefox) or devices without a webcam/microphone, you can still type answers directly or use **Demo Mode** / **Fill Demo Answer** to experience the complete evaluation and reporting pipeline.
 
-For deployments or persistent local sessions across restarts, set `FLASK_SECRET_KEY` to a strong random value in the environment. Do not commit the key to the repository. You can generate one with:
+Successful sign-in and registration keep the browser signed in for up to 30 days using Flask's signed session cookie; the password is not stored in the cookie. Keep `FLASK_SECRET_KEY` stable across restarts or existing sessions will no longer validate. Do not commit the key to the repository. You can generate one with:
 
 ```powershell
 python -c "import secrets; print(secrets.token_hex(32))"
@@ -102,4 +102,4 @@ GitHub stores this project's source code; it does not run the Flask server. To p
 3. Review the `render.yaml` configuration and create the service.
 4. Wait for the build and deploy to finish, then open the HTTPS URL Render provides.
 
-The free service uses temporary storage. The SQLite database and registered accounts can be lost when the service restarts or redeploys, so do not use this setup for important or sensitive user data. Use a persistent database before relying on hosted data.
+The free service uses temporary storage. The SQLite database and registered accounts can be lost when the service restarts or redeploys, so the 30-day signed-in session only works while that account still exists. Do not use this setup for important or sensitive user data. Use a persistent database before relying on hosted data.
