@@ -6,7 +6,7 @@
   <div>
     <span class="eyebrow">Module 3 &bull; Mock Interview Room</span>
     <h1>{{ interview.category }}</h1>
-    <p>Answer one question at a time using your microphone or keyboard. Webcam and mic permissions are requested only when you activate them.</p>
+    <p>Answer one question at a time using your microphone or keyboard. Camera permission is requested when a Live interview begins; microphone permission is requested when you start answering.</p>
   </div>
   <div class="question-meta">
     <span class="badge badge-primary" id="mode-badge">Mode: {{ interview.mode }}</span>
@@ -80,13 +80,12 @@
       <div class="webcam-placeholder" id="webcam-placeholder">
         <div>
           <strong>Webcam is currently off</strong>
-          <p style="margin: 0.35rem 0 0;">Click <em>Enable Webcam</em> when ready to check face visibility, centering, and posture.</p>
+          <p style="margin: 0.35rem 0 0;">In Live Mode, the camera starts automatically when the interview begins. Allow camera access for framing and posture feedback.</p>
         </div>
       </div>
     </div>
 
     <div class="control-bar">
-      <button type="button" class="btn btn-secondary btn-sm" id="toggle-camera-btn">Enable Webcam</button>
       <button type="button" class="btn btn-ghost btn-sm" id="simulate-demo-btn">Switch to Demo Mode</button>
     </div>
 

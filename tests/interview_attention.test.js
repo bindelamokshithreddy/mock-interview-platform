@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function createInterviewHarness(frameMetrics) {
+function createInterviewHarness(frameMetrics, mode = "Live") {
   const elements = new Map();
   const timeouts = [];
   const intervals = [];
@@ -13,6 +13,8 @@ function createInterviewHarness(frameMetrics) {
     getVideoTracks: () => [cameraTrack],
     getTracks: () => [cameraTrack],
   };
+  let cameraRequestCount = 0;
+  const recognitions = [];
   const canvas = {
     getContext: () => ({ drawImage() {} }),
     toDataURL: () => "data:image/jpeg;base64,ZmFrZQ==",
@@ -36,7 +38,7 @@ function createInterviewHarness(frameMetrics) {
 
   getElement("interview-bootstrap").textContent = JSON.stringify({
     interviewId: 1,
-    mode: "Live",
+    mode,
     questions: [{ question: "Tell me about your experience." }],
     existingAnswers: {},
     autoSpeakQuestions: false,
@@ -48,6 +50,21 @@ function createInterviewHarness(frameMetrics) {
     videoWidth: 320,
     play: async () => {},
   });
+
+  class MockSpeechRecognition {
+    constructor() {
+      recognitions.push(this);
+    }
+
+    start() {
+      this.started = true;
+      this.onstart();
+    }
+
+    stop() {
+      this.stopped = true;
+    }
+  }
 
   const script = fs.readFileSync(
     path.join(__dirname, "..", "static", "js", "interview.js"),
@@ -67,40 +84,54 @@ function createInterviewHarness(frameMetrics) {
     }),
     navigator: {
       mediaDevices: {
-        getUserMedia: async () => cameraStream,
+        getUserMedia: async () => {
+          cameraRequestCount += 1;
+          return cameraStream;
+        },
       },
     },
-    setInterval(callback) {
-      intervals.push(callback);
+    setInterval(callback, delay) {
+      if (delay === 2500) intervals.push(callback);
       return intervals.length;
     },
     setTimeout(callback) {
       timeouts.push(callback);
       return timeouts.length;
     },
-    window: { addEventListener() {} },
+    window: {
+      SpeechRecognition: MockSpeechRecognition,
+      addEventListener() {},
+    },
   };
   vm.runInNewContext(script, context);
 
   return {
+    cameraRequestCount: () => cameraRequestCount,
     elements,
     intervals,
+    recognitions,
     timeouts,
   };
+}
+
+async function waitForCameraStartup() {
+  await new Promise((resolve) => setImmediate(resolve));
 }
 
 const facingAway = {
   analyzed: true,
   face_visible: true,
   facing_camera: false,
+  head_centered: false,
 };
 const facingCamera = {
   analyzed: true,
   face_visible: true,
   facing_camera: true,
+  head_centered: true,
 };
 
-test("warns after sustained off-camera orientation and clears after looking back", async () => {
+test("pauses after sustained off-camera orientation and resumes when facing the camera", async () => {
   const harness = createInterviewHarness([
     facingAway,
     facingAway,
@@ -108,20 +139,38 @@ test("warns after sustained off-camera orientation and clears after looking back
     facingCamera,
   ]);
   const warning = harness.elements.get("attention-warning");
-  const startCamera = harness.elements.get("toggle-camera-btn").handlers.click;
 
-  await startCamera();
+  await waitForCameraStartup();
+  assert.equal(harness.cameraRequestCount(), 1);
+  assert.equal(harness.elements.has("toggle-camera-btn"), false);
+  harness.elements.get("start-mic-btn").handlers.click();
+  assert.equal(harness.recognitions[0].started, true);
   await harness.timeouts[0]();
   assert.equal(warning.hidden, true);
 
   await harness.intervals[0]();
   assert.equal(warning.hidden, false);
-  assert.match(warning.textContent, /look toward the screen\/camera/i);
+  assert.match(warning.textContent, /sit upright/i);
+  assert.equal(harness.recognitions[0].stopped, true);
+  assert.equal(harness.elements.get("answer-transcript").disabled, true);
+  assert.equal(harness.elements.get("save-next-btn").disabled, true);
 
   await harness.intervals[0]();
   assert.equal(warning.hidden, false);
   await harness.intervals[0]();
   assert.equal(warning.hidden, true);
+  assert.equal(harness.elements.get("answer-transcript").disabled, false);
+  assert.equal(harness.elements.get("save-next-btn").disabled, false);
+  assert.equal(harness.recognitions.length, 2);
+  assert.equal(harness.recognitions[1].started, true);
+});
+
+test("does not request the webcam when an interview starts in Demo Mode", async () => {
+  const harness = createInterviewHarness([], "Demo");
+
+  await waitForCameraStartup();
+
+  assert.equal(harness.cameraRequestCount(), 0);
 });
 
 test("does not warn when the frame could not be analyzed", async () => {
@@ -130,9 +179,9 @@ test("does not warn when the frame could not be analyzed", async () => {
     { analyzed: false, face_visible: false, facing_camera: false },
   ]);
   const warning = harness.elements.get("attention-warning");
-  const startCamera = harness.elements.get("toggle-camera-btn").handlers.click;
 
-  await startCamera();
+  await waitForCameraStartup();
+  assert.equal(harness.cameraRequestCount(), 1);
   await harness.timeouts[0]();
   await harness.intervals[0]();
 

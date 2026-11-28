@@ -1,6 +1,6 @@
 /**
  * Live mock interview workflow:
- * - Lazy webcam & microphone permission requests (never on page load)
+ * - Webcam permission request when a Live interview begins; microphone permission on demand
  * - Web Speech API transcription with typed/demo fallback
  * - Periodic webcam frame sampling for OpenCV/MediaPipe non-verbal analysis
  */
@@ -48,7 +48,6 @@
   const saveNextBtn = document.getElementById("save-next-btn");
   const finishBtn = document.getElementById("finish-interview-btn");
 
-  const toggleCameraBtn = document.getElementById("toggle-camera-btn");
   const simulateDemoBtn = document.getElementById("simulate-demo-btn");
   const webcamVideo = document.getElementById("webcam-video");
   const webcamPlaceholder = document.getElementById("webcam-placeholder");
@@ -66,6 +65,10 @@
     typeof window.SpeechSynthesisUtterance === "function";
   let recognition = null;
   let isRecording = false;
+  let isInterviewPaused = false;
+  let resumeRecordingAfterPause = false;
+  let isSavingAnswer = false;
+  let isFinishingInterview = false;
   let timerInterval = null;
   let recordStartedAt = 0;
   let baseDuration = 0;
@@ -86,39 +89,56 @@
   }
 
   function clearAttentionWarning() {
-    attentionWarningEl.hidden = true;
-    attentionWarningEl.textContent = "";
     offCameraSamples = 0;
     facingCameraSamples = 0;
+    if (!isInterviewPaused) {
+      attentionWarningEl.hidden = true;
+      attentionWarningEl.textContent = "";
+    }
+  }
+
+  function pauseInterview() {
+    if (isInterviewPaused) return;
+    isInterviewPaused = true;
+    resumeRecordingAfterPause = isRecording;
+    if (isRecording) stopRecording();
+    attentionWarningEl.textContent =
+      "Interview paused. Please sit upright, center your face, and look toward the camera. The interview will resume automatically when you are back in view.";
+    attentionWarningEl.hidden = false;
+    speechStatusEl.textContent = "Interview paused until your face is back in view.";
+    updatePauseControls();
+  }
+
+  function resumeInterview(resumeRecording = true) {
+    if (!isInterviewPaused) return;
+    const shouldResumeRecording = resumeRecording && resumeRecordingAfterPause;
+    isInterviewPaused = false;
+    resumeRecordingAfterPause = false;
+    clearAttentionWarning();
+    updatePauseControls();
+    if (shouldResumeRecording) startRecording();
   }
 
   function updateAttentionWarning(metrics) {
     if (!metrics.analyzed) {
-      clearAttentionWarning();
+      offCameraSamples = 0;
+      facingCameraSamples = 0;
+      if (!isInterviewPaused) clearAttentionWarning();
       return;
     }
 
-    if (metrics.face_visible && metrics.facing_camera) {
+    if (metrics.face_visible && metrics.facing_camera && metrics.head_centered) {
       offCameraSamples = 0;
-      if (attentionWarningEl.hidden) {
-        facingCameraSamples = 0;
-        return;
-      }
-
-      facingCameraSamples += 1;
-      if (facingCameraSamples >= attentionWarningSamples) {
-        clearAttentionWarning();
+      if (isInterviewPaused) {
+        facingCameraSamples += 1;
+        if (facingCameraSamples >= attentionWarningSamples) resumeInterview();
       }
       return;
     }
 
     facingCameraSamples = 0;
     offCameraSamples = Math.min(offCameraSamples + 1, attentionWarningSamples);
-    if (offCameraSamples >= attentionWarningSamples && attentionWarningEl.hidden) {
-      attentionWarningEl.textContent =
-        "Please keep your face in frame and look toward the screen/camera while answering.";
-      attentionWarningEl.hidden = false;
-    }
+    if (offCameraSamples >= attentionWarningSamples) pauseInterview();
   }
 
   function speakCurrentQuestion() {
@@ -201,6 +221,17 @@
         nvPostureEl.textContent = "Not measured";
       }
     }
+    updatePauseControls();
+  }
+
+  function updatePauseControls() {
+    startMicBtn.disabled = isInterviewPaused || isRecording;
+    stopMicBtn.disabled = isInterviewPaused || !isRecording;
+    transcriptEl.disabled = isInterviewPaused;
+    demoAnswerBtn.disabled = isInterviewPaused;
+    prevBtn.disabled = isInterviewPaused || currentIndex === 0;
+    saveNextBtn.disabled = isInterviewPaused || isSavingAnswer || isFinishingInterview;
+    finishBtn.disabled = isInterviewPaused || isSavingAnswer || isFinishingInterview;
   }
 
   function stopRecording() {
@@ -214,6 +245,7 @@
       draftState[currentIndex].durationSeconds,
       baseDuration + elapsed
     );
+    timerBadge.textContent = `Timer: ${formatSeconds(draftState[currentIndex].durationSeconds)}`;
 
     if (recognition) {
       try {
@@ -223,13 +255,12 @@
       }
     }
 
-    startMicBtn.disabled = false;
-    stopMicBtn.disabled = true;
     speechStatusEl.textContent = "Recording stopped. You can edit the transcript or save.";
+    updatePauseControls();
   }
 
   function startRecording() {
-    if (isRecording) return;
+    if (isRecording || isInterviewPaused) return;
 
     if (!SpeechRecognition) {
       showAlert(
@@ -241,20 +272,24 @@
       return;
     }
 
-    recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
+    const activeRecognition = new SpeechRecognition();
+    recognition = activeRecognition;
+    activeRecognition.continuous = true;
+    activeRecognition.interimResults = true;
+    activeRecognition.lang = "en-US";
 
     let committedText = transcriptEl.value.trim();
     if (committedText) committedText += " ";
 
-    recognition.onstart = () => {
+    activeRecognition.onstart = () => {
+      if (isInterviewPaused) {
+        activeRecognition.stop();
+        return;
+      }
       isRecording = true;
       baseDuration = draftState[currentIndex].durationSeconds || 0;
       recordStartedAt = Date.now();
-      startMicBtn.disabled = true;
-      stopMicBtn.disabled = false;
+      updatePauseControls();
       speechStatusEl.textContent = "Listening... speak clearly into your microphone.";
 
       timerInterval = setInterval(() => {
@@ -263,7 +298,8 @@
       }, 400);
     };
 
-    recognition.onresult = (event) => {
+    activeRecognition.onresult = (event) => {
+      if (recognition !== activeRecognition || !isRecording) return;
       let interim = "";
       let finalChunk = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -282,7 +318,8 @@
       updateWordCount();
     };
 
-    recognition.onerror = (event) => {
+    activeRecognition.onerror = (event) => {
+      if (recognition !== activeRecognition) return;
       if (event.error === "not-allowed" || event.error === "audio-capture") {
         showAlert(
           "Microphone access was denied or no microphone was detected. Please type your answer or use Demo Mode.",
@@ -294,14 +331,15 @@
       stopRecording();
     };
 
-    recognition.onend = () => {
+    activeRecognition.onend = () => {
+      if (recognition !== activeRecognition) return;
       if (isRecording) {
         stopRecording();
       }
     };
 
     try {
-      recognition.start();
+      activeRecognition.start();
     } catch {
       showAlert("Could not start microphone transcription. Please type your answer or retry.", "warning");
     }
@@ -351,7 +389,6 @@
     webcamPlaceholder.hidden = false;
     cameraStatusBadge.textContent = "Camera Off";
     cameraStatusBadge.className = "badge";
-    toggleCameraBtn.textContent = "Enable Webcam";
   }
 
   function waitForVideoFrame() {
@@ -384,12 +421,8 @@
     });
   }
 
-  async function toggleWebcam() {
-    if (cameraStream) {
-      stopWebcam();
-      return;
-    }
-
+  async function startWebcam() {
+    if (cameraStream) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       showAlert("Webcam capture is not supported in this browser. Continuing with verbal/typed mode.", "warning");
       return;
@@ -412,7 +445,6 @@
 
       cameraStatusBadge.textContent = "Camera Active";
       cameraStatusBadge.className = "badge badge-success";
-      toggleCameraBtn.textContent = "Disable Webcam";
 
       setTimeout(sampleAndAnalyzeFrame, 800);
       frameSampleInterval = setInterval(sampleAndAnalyzeFrame, 2500);
@@ -441,8 +473,9 @@
       return false;
     }
 
-    saveNextBtn.disabled = true;
-    finishBtn.disabled = true;
+    if (isInterviewPaused) return false;
+    isSavingAnswer = true;
+    updatePauseControls();
 
     try {
       const res = await fetch(`/api/interview/${interviewId}/submit-answer`, {
@@ -472,12 +505,13 @@
       showAlert("Network error while saving answer. Please try again.", "error");
       return false;
     } finally {
-      saveNextBtn.disabled = false;
-      finishBtn.disabled = false;
+      isSavingAnswer = false;
+      updatePauseControls();
     }
   }
 
   async function finishInterview() {
+    if (isInterviewPaused) return;
     const anyTyped = (transcriptEl.value || "").trim().length > 0;
     if (anyTyped && !draftState[currentIndex].saved) {
       const ok = await submitCurrentAnswer();
@@ -490,8 +524,9 @@
       return;
     }
 
-    finishBtn.disabled = true;
-    saveNextBtn.disabled = true;
+    if (isInterviewPaused) return;
+    isFinishingInterview = true;
+    updatePauseControls();
 
     try {
       const res = await fetch(`/api/interview/${interviewId}/complete`, {
@@ -502,16 +537,15 @@
       const data = await res.json();
       if (!res.ok) {
         showAlert(data.error || "Could not complete interview.", "error");
-        finishBtn.disabled = false;
-        saveNextBtn.disabled = false;
         return;
       }
       stopWebcam();
       window.location.href = data.redirect_url || config.reportUrl;
     } catch {
       showAlert("Network error while generating report.", "error");
-      finishBtn.disabled = false;
-      saveNextBtn.disabled = false;
+    } finally {
+      isFinishingInterview = false;
+      updatePauseControls();
     }
   }
 
@@ -524,12 +558,12 @@
 
   startMicBtn.addEventListener("click", startRecording);
   stopMicBtn.addEventListener("click", stopRecording);
-  toggleCameraBtn.addEventListener("click", toggleWebcam);
 
   demoAnswerBtn.addEventListener("click", () => {
     stopRecording();
     const q = questions[currentIndex];
     if (!q) return;
+    stopWebcam();
     currentMode = "Demo";
     transcriptEl.value = q.sample_demo_answer || "";
     draftState[currentIndex].transcript = transcriptEl.value;
@@ -542,8 +576,13 @@
   });
 
   simulateDemoBtn.addEventListener("click", () => {
-    stopWebcam();
+    const switchingToDemo = currentMode !== "Demo";
+    if (switchingToDemo) {
+      resumeInterview(false);
+      stopWebcam();
+    }
     currentMode = currentMode === "Demo" ? "Live" : "Demo";
+    if (currentMode === "Live") startWebcam();
     simulateDemoBtn.textContent = currentMode === "Demo" ? "Switch to Live Mode" : "Switch to Demo Mode";
     renderQuestion(currentIndex);
     showAlert(
@@ -562,7 +601,7 @@
 
   saveNextBtn.addEventListener("click", async () => {
     const ok = await submitCurrentAnswer();
-    if (!ok) return;
+    if (!ok || isInterviewPaused) return;
     if (currentIndex < questions.length - 1) {
       renderQuestion(currentIndex + 1);
     } else {
@@ -584,4 +623,5 @@
   });
 
   renderQuestion(0);
+  if (currentMode === "Live") startWebcam();
 })();

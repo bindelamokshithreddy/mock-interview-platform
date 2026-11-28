@@ -12,14 +12,14 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Choose **HR Interview**, **Technical Interview**, or **General Interview**, configure 3–5 questions, and select Live or Demo mode.
 3. **Mock Interview Room (`templates/interview.html`, `static/js/interview.js`)**
    - Displays one question at a time with guidance tips and an answer timer.
-   - Requests microphone/webcam permissions **only when activated by the user**.
+   - Requests camera permission when a Live interview begins and microphone permission when the user starts answering. Demo Mode does not request camera access.
    - Gracefully falls back to editable typed answers or **Demo Mode** if camera, microphone, or Web Speech API is unavailable.
 4. **Verbal Feedback (`backend/verbal_analyzer.py`)**
    - Analyzes speaking speed (WPM), filler words (`um`, `uh`, `like`, `you know`, etc.), answer length, basic grammar/clarity heuristics, and keyword relevance.
    - Requires **no paid APIs**.
 5. **Non-Verbal Feedback (`backend/nonverbal_analyzer.py`)**
    - Uses **MediaPipe** and **OpenCV** (with automatic OpenCV Haar Cascade fallback when MediaPipe solutions are unavailable) to evaluate **face visibility**, **head position**, **basic posture**, and **camera orientation**.
-   - Warns during the interview after sustained off-camera head orientation. This is an approximate camera-facing check, not precise eye-gaze tracking.
+   - Pauses the interview after sustained face loss, off-center framing, or off-camera orientation, then resumes when the participant is back in view. This is an approximate camera-facing check, not precise eye-gaze tracking.
    - Explicitly measures visible camera framing indicators only — it does **not** claim to detect emotions or internal confidence.
 6. **Feedback Report & Dashboard (`templates/report.html`, `templates/dashboard.html`, `static/js/charts.js`)**
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
@@ -122,6 +122,6 @@ The Render Blueprint keeps the web service on its free plan and supports a hoste
 - **Forgotten login after a restart:** Check that `FLASK_SECRET_KEY` is configured and unchanged and that `DATABASE_URL` points to your hosted PostgreSQL database. Passwords are stored as salted hashes, not recoverable plaintext.
 - **Account or interview history disappeared on Render:** Confirm `DATABASE_URL` is set and the database provider is active. The app's SQLite fallback is temporary on Render.
 - **Microphone or webcam unavailable:** Allow the relevant browser permission and use HTTPS (or localhost). If speech recognition is unavailable, type the answer; use Demo Mode to exercise the sample-answer and report flow without hardware.
-- **Camera enabled but no preview:** Close other apps using the camera and retry. The interview room waits for the video stream to produce a frame before showing the camera as active and reports playback failures.
-- **No camera feedback:** The webcam is opt-in. Enable it from the interview room; the app reports visible framing/posture indicators only and does not infer eye gaze, emotion, or confidence.
+- **Camera enabled but no preview:** Allow camera access when a Live interview begins, close other apps using the camera, and switch between Demo and Live Mode to retry. The interview room waits for a video frame before showing the camera as active and reports playback failures.
+- **No camera feedback:** Live Mode requests camera access when the interview begins; use Demo Mode to practice without a webcam. The app reports visible framing/posture indicators only and does not infer precise eye gaze, emotion, or confidence.
 - **Dashboard chart is missing:** Confirm the local Chart.js asset loads. Numeric scores and interview history remain available if the chart cannot render.
