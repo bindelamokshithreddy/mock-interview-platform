@@ -771,6 +771,11 @@ textarea {
   transform: scaleX(-1);
 }
 
+.webcam-frame video[hidden],
+.webcam-placeholder[hidden] {
+  display: none;
+}
+
 .webcam-placeholder {
   position: absolute;
   inset: 0;

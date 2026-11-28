@@ -276,6 +276,36 @@
     toggleCameraBtn.textContent = "Enable Webcam";
   }
 
+  function waitForVideoFrame() {
+    if (webcamVideo.readyState >= 2 && webcamVideo.videoWidth > 0) {
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => finish(new Error("Camera preview timed out.")), 5000);
+
+      function finish(error) {
+        clearTimeout(timeout);
+        webcamVideo.removeEventListener("loadeddata", onLoadedData);
+        webcamVideo.removeEventListener("error", onError);
+        if (error) reject(error);
+        else resolve();
+      }
+
+      function onLoadedData() {
+        if (webcamVideo.videoWidth > 0) finish();
+        else finish(new Error("Camera returned an empty video frame."));
+      }
+
+      function onError() {
+        finish(new Error("The browser could not decode the camera stream."));
+      }
+
+      webcamVideo.addEventListener("loadeddata", onLoadedData);
+      webcamVideo.addEventListener("error", onError);
+    });
+  }
+
   async function toggleWebcam() {
     if (cameraStream) {
       stopWebcam();
@@ -292,20 +322,32 @@
         video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: "user" },
         audio: false,
       });
+      if (!cameraStream.getVideoTracks().some((track) => track.readyState === "live")) {
+        throw new Error("The selected camera did not provide a live video track.");
+      }
+
       webcamVideo.srcObject = cameraStream;
       webcamVideo.hidden = false;
       webcamPlaceholder.hidden = true;
+      await webcamVideo.play();
+      await waitForVideoFrame();
+
       cameraStatusBadge.textContent = "Camera Active";
       cameraStatusBadge.className = "badge badge-success";
       toggleCameraBtn.textContent = "Disable Webcam";
 
       setTimeout(sampleAndAnalyzeFrame, 800);
       frameSampleInterval = setInterval(sampleAndAnalyzeFrame, 2500);
-    } catch {
-      showAlert(
-        "Webcam permission was denied or no camera device was found. You can still complete the interview with microphone or typed answers.",
-        "warning"
-      );
+    } catch (error) {
+      const message =
+        error.name === "NotAllowedError"
+          ? "Camera permission was denied or browser playback was blocked. Allow camera access and try again."
+          : error.name === "NotFoundError"
+            ? "No camera was found. You can still complete the interview with microphone or typed answers."
+            : error.name === "NotReadableError"
+              ? "The camera is busy in another app. Close other camera apps and try again."
+              : `Camera preview could not start: ${error.message || "unknown camera error"}`;
+      showAlert(message, "warning");
       stopWebcam();
     }
   }

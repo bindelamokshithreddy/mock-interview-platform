@@ -119,5 +119,6 @@ The free service uses temporary storage. The SQLite database and registered acco
 - **Forgotten login after a restart:** Check that `FLASK_SECRET_KEY` is configured and unchanged. Render's generated environment value in `render.yaml` is intended to remain stable across deploys. A valid cookie cannot restore an account if the temporary SQLite database was cleared.
 - **Account or interview history disappeared on Render:** This free deployment stores SQLite on temporary disk. Use a persistent database or persistent disk for data that must survive restarts.
 - **Microphone or webcam unavailable:** Allow the relevant browser permission and use HTTPS (or localhost). If speech recognition is unavailable, type the answer; use Demo Mode to exercise the sample-answer and report flow without hardware.
+- **Camera enabled but no preview:** Close other apps using the camera and retry. The interview room waits for the video stream to produce a frame before showing the camera as active and reports playback failures.
 - **No camera feedback:** The webcam is opt-in. Enable it from the interview room; the app reports visible framing/posture indicators only and does not infer emotion or confidence.
 - **Dashboard chart is missing:** Confirm the local Chart.js asset loads. Numeric scores and interview history remain available if the chart cannot render.
