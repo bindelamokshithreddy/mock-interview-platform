@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -9,7 +10,95 @@ import numpy as np
 from backend.auth import authenticate_user, register_user
 from backend.nonverbal_analyzer import NonVerbalAnalyzer, aggregate_nonverbal_metrics
 from backend.verbal_analyzer import analyze_verbal_answer
-from database import get_connection, get_user_dashboard_stats, init_db
+from database import (
+    DuplicateEmailError,
+    create_user,
+    get_connection,
+    get_user_dashboard_stats,
+    init_db,
+)
+
+
+class FakePostgresCursor:
+    def fetchone(self):
+        return {"id": 42}
+
+
+class FakePostgresConnection:
+    def __init__(self, error=None):
+        self.error = error
+        self.statements = []
+        self.committed = False
+        self.rolled_back = False
+        self.closed = False
+
+    def execute(self, query, parameters=()):
+        self.statements.append((query, parameters))
+        if self.error:
+            raise self.error
+        return FakePostgresCursor()
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def close(self):
+        self.closed = True
+
+
+class FakeUniqueViolation(Exception):
+    sqlstate = "23505"
+    diag = SimpleNamespace(constraint_name="users_email_key")
+
+
+class PostgreSQLConnectionTests(unittest.TestCase):
+    def setUp(self):
+        self.database_env = patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgres://db.example/test",
+                "MOCK_INTERVIEW_DB_PATH": "/var/data/old.db",
+            },
+        )
+        self.database_env.start()
+
+    def tearDown(self):
+        self.database_env.stop()
+
+    def test_postgres_connection_translates_queries_and_returns_inserted_id(self):
+        connection = FakePostgresConnection()
+        with patch("database.psycopg.connect", return_value=connection) as connect:
+            user_id = create_user("Test User", "person@example.com", "hashed")
+
+        self.assertEqual(user_id, 42)
+        self.assertEqual(connect.call_args.args[0], "postgresql://db.example/test")
+        query, parameters = connection.statements[0]
+        normalized_query = " ".join(query.split())
+        self.assertIn("VALUES (%s, %s, %s, %s) RETURNING id", normalized_query)
+        self.assertEqual(parameters[1], "person@example.com")
+        self.assertTrue(connection.committed)
+        self.assertTrue(connection.closed)
+
+    def test_postgres_schema_uses_postgresql_identity_types(self):
+        connection = FakePostgresConnection()
+        with patch("database.psycopg.connect", return_value=connection):
+            init_db()
+
+        schema = "\n".join(query for query, _ in connection.statements)
+        self.assertIn("BIGSERIAL PRIMARY KEY", schema)
+        self.assertIn("user_id BIGINT NOT NULL", schema)
+        self.assertNotIn("AUTOINCREMENT", schema)
+
+    def test_postgres_duplicate_email_error_is_rolled_back_and_translated(self):
+        connection = FakePostgresConnection(FakeUniqueViolation("duplicate"))
+        with patch("database.psycopg.connect", return_value=connection):
+            with self.assertRaises(DuplicateEmailError):
+                create_user("Test User", "person@example.com", "hashed")
+
+        self.assertTrue(connection.rolled_back)
+        self.assertTrue(connection.closed)
 
 
 class AuthenticationPersistenceTests(unittest.TestCase):

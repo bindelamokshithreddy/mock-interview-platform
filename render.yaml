@@ -2,18 +2,14 @@ services:
   - type: web
     name: mock-interview-platform
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
     healthCheckPath: /api/health
-    disk:
-      name: mock-interview-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
-      - key: MOCK_INTERVIEW_DB_PATH
-        value: /var/data/mock_interview.db
+      - key: DATABASE_URL
+        sync: false
       - key: FLASK_SECRET_KEY
         generateValue: true

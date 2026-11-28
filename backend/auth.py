@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import re
-import sqlite3
 from functools import wraps
 from typing import Any, Callable
 
 from flask import jsonify, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from database import create_user, get_user_by_email, get_user_by_id
+from database import DuplicateEmailError, create_user, get_user_by_email, get_user_by_id
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -32,10 +31,8 @@ def register_user(full_name: str, email: str, password: str) -> tuple[bool, str,
     password_hash = generate_password_hash(password)
     try:
         user_id = create_user(clean_name, clean_email, password_hash)
-    except sqlite3.IntegrityError:
-        if get_user_by_email(clean_email):
-            return False, "An account with this email already exists.", None
-        raise
+    except DuplicateEmailError:
+        return False, "An account with this email already exists.", None
     return True, "Account created successfully.", user_id
 
 

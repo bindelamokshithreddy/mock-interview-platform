@@ -7,7 +7,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
 ## Features & Modules
 
 1. **User Authentication & Profile (`backend/auth.py`, `database.py`)**
-   - Student registration and login with salted password hashing (`werkzeug.security`) stored in SQLite (`mock_interview.db`, created automatically on startup).
+   - Student registration and login with salted password hashing (`werkzeug.security`) stored in PostgreSQL when `DATABASE_URL` is configured, or SQLite for local development.
 2. **Interview Setup (`backend/questions.py`)**
    - Choose **HR Interview**, **Technical Interview**, or **General Interview**, configure 3–5 questions, and select Live or Demo mode.
 3. **Mock Interview Room (`templates/interview.html`, `static/js/interview.js`)**
@@ -28,7 +28,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
 
 - `app.py` provides Flask page routes, authenticated JSON endpoints, and report aggregation.
 - `backend/` contains authentication, categorized question generation, and local verbal/non-verbal analysis.
-- `database.py` creates the `users`, `interviews`, and `interview_answers` SQLite tables on startup. Passwords are stored as salted hashes.
+- `database.py` creates the `users`, `interviews`, and `interview_answers` tables on startup. It uses PostgreSQL when `DATABASE_URL` is set and SQLite otherwise. Passwords are stored as salted hashes.
 - `templates/` contains the shared layout and landing, authentication, setup, interview, dashboard, and report pages. `static/` contains responsive CSS, browser interaction code, and the local Chart.js library.
 - Webcam frames are analyzed in memory and are not saved as image files. `uploads/` is created for optional future uploads; `models/` holds the local MediaPipe models.
 - The health endpoint is `GET /api/health`.
@@ -112,12 +112,12 @@ GitHub stores this project's source code; it does not run the Flask server. To p
 3. Review the `render.yaml` configuration and create the service.
 4. Wait for the build and deploy to finish, then open the HTTPS URL Render provides.
 
-The Render Blueprint configures a paid Starter web service with a 1 GB persistent disk mounted at `/var/data`. SQLite stores accounts and interview history at `/var/data/mock_interview.db`, so they survive service restarts and deploys. This incurs Render charges; review the plan and disk pricing in your Render dashboard before deploying. The persistent disk is attached to one service instance and is not a substitute for off-site backups.
+The Render Blueprint keeps the web service on its free plan and supports a hosted PostgreSQL database through the `DATABASE_URL` environment variable. Create a database with a provider that offers a free tier (for example, Neon or Supabase), then add its connection URL to the Render service's environment settings. Do not commit the URL to GitHub or send it in chat. Free database tiers have provider-specific limits and may change. If `DATABASE_URL` is absent, the app falls back to local SQLite, which Render can erase during a restart or deploy.
 
 ## Troubleshooting
 
-- **Forgotten login after a restart:** Check that `FLASK_SECRET_KEY` is configured and unchanged and that `MOCK_INTERVIEW_DB_PATH` points inside the mounted `/var/data` disk. Passwords are stored as salted hashes, not recoverable plaintext.
-- **Account or interview history disappeared on Render:** Confirm the persistent disk is attached and mounted at `/var/data`. Data written outside that mount is temporary.
+- **Forgotten login after a restart:** Check that `FLASK_SECRET_KEY` is configured and unchanged and that `DATABASE_URL` points to your hosted PostgreSQL database. Passwords are stored as salted hashes, not recoverable plaintext.
+- **Account or interview history disappeared on Render:** Confirm `DATABASE_URL` is set and the database provider is active. The app's SQLite fallback is temporary on Render.
 - **Microphone or webcam unavailable:** Allow the relevant browser permission and use HTTPS (or localhost). If speech recognition is unavailable, type the answer; use Demo Mode to exercise the sample-answer and report flow without hardware.
 - **Camera enabled but no preview:** Close other apps using the camera and retry. The interview room waits for the video stream to produce a frame before showing the camera as active and reports playback failures.
 - **No camera feedback:** The webcam is opt-in. Enable it from the interview room; the app reports visible framing/posture indicators only and does not infer emotion or confidence.

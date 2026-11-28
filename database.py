@@ -1,4 +1,4 @@
-"""SQLite database initialization and data access helpers."""
+"""Database initialization and data access helpers."""
 
 from __future__ import annotations
 
@@ -7,7 +7,10 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from typing import Any, Iterator
+from typing import Any, Generator
+
+import psycopg
+from psycopg.rows import dict_row
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.path.join(BASE_DIR, "mock_interview.db")
@@ -18,9 +21,47 @@ def get_db_path() -> str:
     return os.environ.get("MOCK_INTERVIEW_DB_PATH", DEFAULT_DB_PATH)
 
 
+def _get_database_url(db_path: str | None = None) -> str | None:
+    if db_path is not None:
+        return None
+    return os.environ.get("DATABASE_URL") or None
+
+
+class DuplicateEmailError(Exception):
+    """Raised when an account already uses the requested email address."""
+
+
+class _PostgresConnection:
+    def __init__(self, connection: Any) -> None:
+        self._connection = connection
+
+    def execute(self, query: str, parameters: tuple[Any, ...] = ()) -> Any:
+        return self._connection.execute(query.replace("?", "%s"), parameters)
+
+    def executescript(self, script: str) -> None:
+        for statement in script.split(";"):
+            if statement.strip():
+                self.execute(statement)
+
+
 @contextmanager
-def get_connection(db_path: str | None = None) -> Iterator[sqlite3.Connection]:
-    """Open a SQLite connection, commit on success, and always close on exit."""
+def get_connection(db_path: str | None = None) -> Generator[Any, None, None]:
+    """Open the configured PostgreSQL or SQLite connection."""
+    database_url = _get_database_url(db_path)
+    if database_url:
+        if database_url.startswith("postgres://"):
+            database_url = "postgresql://" + database_url[len("postgres://") :]
+        raw_connection = psycopg.connect(database_url, row_factory=dict_row)
+        try:
+            yield _PostgresConnection(raw_connection)
+            raw_connection.commit()
+        except Exception:
+            raw_connection.rollback()
+            raise
+        finally:
+            raw_connection.close()
+        return
+
     path = db_path or get_db_path()
     if path != ":memory:":
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -44,11 +85,13 @@ def utc_now_iso() -> str:
 
 def init_db(db_path: str | None = None) -> None:
     """Create application tables automatically if they do not exist."""
+    is_postgres = _get_database_url(db_path) is not None
+    primary_key = "BIGSERIAL PRIMARY KEY" if is_postgres else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    id_type = "BIGINT" if is_postgres else "INTEGER"
     with get_connection(db_path) as conn:
-        conn.executescript(
-            """
+        schema = """
             CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id __PRIMARY_KEY__,
                 full_name TEXT NOT NULL,
                 email TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
@@ -56,8 +99,8 @@ def init_db(db_path: str | None = None) -> None:
             );
 
             CREATE TABLE IF NOT EXISTS interviews (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
+                id __PRIMARY_KEY__,
+                user_id __ID_TYPE__ NOT NULL,
                 category TEXT NOT NULL,
                 mode TEXT NOT NULL DEFAULT 'Live',
                 status TEXT NOT NULL DEFAULT 'in_progress',
@@ -72,8 +115,8 @@ def init_db(db_path: str | None = None) -> None:
             );
 
             CREATE TABLE IF NOT EXISTS interview_answers (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                interview_id INTEGER NOT NULL,
+                id __PRIMARY_KEY__,
+                interview_id __ID_TYPE__ NOT NULL,
                 question_index INTEGER NOT NULL,
                 question_text TEXT NOT NULL,
                 expected_keywords_json TEXT NOT NULL DEFAULT '[]',
@@ -93,20 +136,38 @@ def init_db(db_path: str | None = None) -> None:
                 FOREIGN KEY (interview_id) REFERENCES interviews (id) ON DELETE CASCADE
             );
             """
-        )
+        schema = schema.replace("__PRIMARY_KEY__", primary_key).replace("__ID_TYPE__", id_type)
+        conn.executescript(schema)
 
 
 def create_user(full_name: str, email: str, password_hash: str) -> int:
     """Insert a new user and return the new user ID."""
     with get_connection() as conn:
-        cursor = conn.execute(
-            """
+        query = """
             INSERT INTO users (full_name, email, password_hash, created_at)
             VALUES (?, ?, ?, ?)
-            """,
-            (full_name.strip(), email.strip().lower(), password_hash, utc_now_iso()),
-        )
-        return int(cursor.lastrowid)
+        """
+        parameters = (full_name.strip(), email.strip().lower(), password_hash, utc_now_iso())
+        try:
+            if isinstance(conn, _PostgresConnection):
+                row = conn.execute(query + " RETURNING id", parameters).fetchone()
+                return int(row["id"])
+            cursor = conn.execute(query, parameters)
+            return int(cursor.lastrowid)
+        except Exception as error:
+            if _is_duplicate_email_error(error):
+                raise DuplicateEmailError from error
+            raise
+
+
+def _is_duplicate_email_error(error: Exception) -> bool:
+    if isinstance(error, sqlite3.IntegrityError):
+        return "UNIQUE constraint failed: users.email" in str(error)
+    diagnostic = getattr(error, "diag", None)
+    return (
+        getattr(error, "sqlstate", None) == "23505"
+        and getattr(diagnostic, "constraint_name", None) == "users_email_key"
+    )
 
 
 def get_user_by_email(email: str) -> dict[str, Any] | None:
@@ -137,13 +198,15 @@ def create_interview(
 ) -> int:
     """Create a new interview session and return its ID."""
     with get_connection() as conn:
-        cursor = conn.execute(
-            """
+        query = """
             INSERT INTO interviews (user_id, category, mode, status, total_questions, started_at)
             VALUES (?, ?, ?, 'in_progress', ?, ?)
-            """,
-            (user_id, category, mode, total_questions, utc_now_iso()),
-        )
+        """
+        parameters = (user_id, category, mode, total_questions, utc_now_iso())
+        if isinstance(conn, _PostgresConnection):
+            row = conn.execute(query + " RETURNING id", parameters).fetchone()
+            return int(row["id"])
+        cursor = conn.execute(query, parameters)
         return int(cursor.lastrowid)
 
 
