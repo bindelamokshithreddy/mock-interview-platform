@@ -188,35 +188,44 @@ def analyze_verbal_answer(
 
     # 5. Relevance against question & expected topic keywords
     expected = [kw.lower() for kw in (expected_keywords or [])]
+    expected_terms = [
+        _stem_token(term)
+        for keyword in expected
+        for term in _tokenize_words(keyword)
+        if term not in STOPWORDS and term not in SINGLE_FILLERS and len(term) > 3
+    ]
     question_terms = [
         t for t in _tokenize_words(question_text) if t not in STOPWORDS and len(t) > 3
     ]
-    target_terms = list(dict.fromkeys(expected + question_terms))
+    target_terms = list(dict.fromkeys(expected_terms or question_terms))
     answer_stems = {_stem_token(w) for w in words}
     matched_keywords = [
         kw for kw in expected if kw in words or _stem_token(kw) in answer_stems
     ]
-    matched_any = [
-        kw for kw in target_terms if kw in words or _stem_token(kw) in answer_stems
-    ]
+    matched_terms = [term for term in target_terms if term in answer_stems]
 
     if target_terms:
-        coverage = len(matched_any) / max(3, min(len(target_terms), 6))
-        relevance_score = max(30.0, min(100.0, 35.0 + coverage * 65.0))
+        coverage = len(matched_terms) / max(3, min(len(target_terms), 6))
+        relevance_score = min(100.0, coverage * 100.0)
     else:
-        relevance_score = 75.0
+        relevance_score = 0.0
 
     if word_count < 12:
         relevance_score = min(relevance_score, 48.0)
 
     verbal_score = round(
-        0.22 * pacing_score
-        + 0.18 * filler_score
-        + 0.20 * length_score
-        + 0.20 * grammar_score
-        + 0.20 * relevance_score,
-        1,
+        0.18 * pacing_score
+        + 0.14 * filler_score
+        + 0.12 * length_score
+        + 0.16 * grammar_score
+        + 0.40 * relevance_score,
+        2,
     )
+    if relevance_score < 15:
+        verbal_score = min(verbal_score, 40.0)
+    elif relevance_score < 35:
+        verbal_score = min(verbal_score, 55.0)
+    verbal_score = round(verbal_score, 1)
 
     strengths: list[str] = []
     improvements: list[str] = []
@@ -253,6 +262,11 @@ def analyze_verbal_answer(
 
     if relevance_score >= 72:
         strengths.append("Strong relevance to the question prompt.")
+    elif relevance_score < 35:
+        improvements.append("Answer did not clearly address this question.")
+        suggestions.append(
+            "Respond to the question directly and support your answer with a relevant example."
+        )
     else:
         improvements.append("Could connect more directly to the core concepts asked in the question.")
         if expected:

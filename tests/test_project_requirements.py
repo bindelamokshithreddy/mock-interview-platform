@@ -444,6 +444,34 @@ class ResumePracticeTests(unittest.TestCase):
 
 
 class VerbalAnalyzerTests(unittest.TestCase):
+    def test_unrelated_typed_answer_receives_a_low_verbal_score(self):
+        question = "Describe how you handled a team deadline and delivered the project."
+        keywords = ["team", "deadline", "planned", "divided", "tested", "delivered", "project"]
+        related_answer = (
+            "I planned the release with my team. We divided the work, tracked the deadline, "
+            "tested each change, and delivered the project on schedule. I handled integration "
+            "and raised risks early so the team could adjust."
+        )
+        unrelated_answer = (
+            "I enjoy watching films and cooking meals with my family. On weekends I visit parks, "
+            "listen to music, and read books. I like trying different recipes and talking with "
+            "friends about travel and games."
+        )
+
+        related_result = analyze_verbal_answer(related_answer, 0, question, keywords)
+        unrelated_result = analyze_verbal_answer(unrelated_answer, 0, question, keywords)
+
+        self.assertEqual(unrelated_result["relevance_score"], 0.0)
+        self.assertLessEqual(unrelated_result["verbal_score"], 40.0)
+        self.assertGreater(
+            related_result["verbal_score"],
+            unrelated_result["verbal_score"] + 30.0,
+        )
+        self.assertIn(
+            "Answer did not clearly address this question.",
+            unrelated_result["feedback"]["improvements"],
+        )
+
     def test_counts_requested_so_filler(self):
         result = analyze_verbal_answer(
             "So, I organized the work, so we delivered on schedule.",
