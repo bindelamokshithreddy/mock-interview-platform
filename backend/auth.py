@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sqlite3
 from functools import wraps
 from typing import Any, Callable
 
@@ -29,7 +30,12 @@ def register_user(full_name: str, email: str, password: str) -> tuple[bool, str,
         return False, "An account with this email already exists.", None
 
     password_hash = generate_password_hash(password)
-    user_id = create_user(clean_name, clean_email, password_hash)
+    try:
+        user_id = create_user(clean_name, clean_email, password_hash)
+    except sqlite3.IntegrityError:
+        if get_user_by_email(clean_email):
+            return False, "An account with this email already exists.", None
+        raise
     return True, "Account created successfully.", user_id
 
 

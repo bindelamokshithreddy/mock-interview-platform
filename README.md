@@ -112,12 +112,12 @@ GitHub stores this project's source code; it does not run the Flask server. To p
 3. Review the `render.yaml` configuration and create the service.
 4. Wait for the build and deploy to finish, then open the HTTPS URL Render provides.
 
-The free service uses temporary storage. The SQLite database and registered accounts can be lost when the service restarts or redeploys, so the 30-day signed-in session only works while that account still exists. Do not use this setup for important or sensitive user data. Use a persistent database before relying on hosted data.
+The Render Blueprint configures a paid Starter web service with a 1 GB persistent disk mounted at `/var/data`. SQLite stores accounts and interview history at `/var/data/mock_interview.db`, so they survive service restarts and deploys. This incurs Render charges; review the plan and disk pricing in your Render dashboard before deploying. The persistent disk is attached to one service instance and is not a substitute for off-site backups.
 
 ## Troubleshooting
 
-- **Forgotten login after a restart:** Check that `FLASK_SECRET_KEY` is configured and unchanged. Render's generated environment value in `render.yaml` is intended to remain stable across deploys. A valid cookie cannot restore an account if the temporary SQLite database was cleared.
-- **Account or interview history disappeared on Render:** This free deployment stores SQLite on temporary disk. Use a persistent database or persistent disk for data that must survive restarts.
+- **Forgotten login after a restart:** Check that `FLASK_SECRET_KEY` is configured and unchanged and that `MOCK_INTERVIEW_DB_PATH` points inside the mounted `/var/data` disk. Passwords are stored as salted hashes, not recoverable plaintext.
+- **Account or interview history disappeared on Render:** Confirm the persistent disk is attached and mounted at `/var/data`. Data written outside that mount is temporary.
 - **Microphone or webcam unavailable:** Allow the relevant browser permission and use HTTPS (or localhost). If speech recognition is unavailable, type the answer; use Demo Mode to exercise the sample-answer and report flow without hardware.
 - **Camera enabled but no preview:** Close other apps using the camera and retry. The interview room waits for the video stream to produce a frame before showing the camera as active and reports playback failures.
 - **No camera feedback:** The webcam is opt-in. Enable it from the interview room; the app reports visible framing/posture indicators only and does not infer emotion or confidence.

@@ -5,9 +5,46 @@ from unittest.mock import patch
 
 import numpy as np
 
+from backend.auth import authenticate_user, register_user
 from backend.nonverbal_analyzer import NonVerbalAnalyzer, aggregate_nonverbal_metrics
 from backend.verbal_analyzer import analyze_verbal_answer
 from database import get_connection, get_user_dashboard_stats, init_db
+
+
+class AuthenticationPersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = os.path.join(self.temp_dir.name, "nested", "accounts.db")
+        self.env_patch = patch.dict(os.environ, {"MOCK_INTERVIEW_DB_PATH": self.db_path})
+        self.env_patch.start()
+        init_db()
+
+    def tearDown(self):
+        self.env_patch.stop()
+        self.temp_dir.cleanup()
+
+    def test_account_remains_loginable_after_database_reinitialization(self):
+        created, _, _ = register_user("Test User", "person@example.com", "secret123")
+
+        init_db()
+        authenticated, _, user = authenticate_user("PERSON@example.com", "secret123")
+
+        self.assertTrue(created)
+        self.assertTrue(authenticated)
+        self.assertEqual(user["email"], "person@example.com")
+
+    def test_duplicate_email_is_rejected_case_insensitively(self):
+        first_created, _, _ = register_user("First User", "person@example.com", "secret123")
+        duplicate_created, message, _ = register_user(
+            "Second User", " Person@Example.com ", "secret456"
+        )
+
+        self.assertTrue(first_created)
+        self.assertFalse(duplicate_created)
+        self.assertIn("already exists", message)
+        with get_connection() as conn:
+            count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        self.assertEqual(count, 1)
 
 
 class VerbalAnalyzerTests(unittest.TestCase):
