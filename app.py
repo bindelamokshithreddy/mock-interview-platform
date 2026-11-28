@@ -42,6 +42,7 @@ from database import (
     get_interview,
     get_interview_answers,
     get_user_dashboard_stats,
+    get_user_interviews,
     init_db,
     save_answer,
 )
@@ -172,6 +173,16 @@ def dashboard() -> Any:
     assert user is not None
     stats = get_user_dashboard_stats(user["id"])
     return render_template("dashboard.html", stats=stats)
+
+
+@app.route("/interview-history")
+@login_required
+def interview_history_page() -> Any:
+    """Show all of the current user's interview sessions and feedback links."""
+    user = get_current_user()
+    assert user is not None
+    interviews = get_user_interviews(user["id"])
+    return render_template("interview_history.html", interviews=interviews)
 
 
 @app.route("/resume-practice", methods=["GET", "POST"])

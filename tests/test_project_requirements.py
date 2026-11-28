@@ -554,7 +554,8 @@ class DashboardStatsTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.temp_dir.name, "test.db")
         self.env_patch = patch.dict(
-            os.environ, {"MOCK_INTERVIEW_DB_PATH": self.db_path}
+            os.environ,
+            {"MOCK_INTERVIEW_DB_PATH": self.db_path, "DATABASE_URL": ""},
         )
         self.env_patch.start()
         init_db(self.db_path)
@@ -600,6 +601,49 @@ class DashboardStatsTests(unittest.TestCase):
             )
 
         self.assertIsNone(get_user_dashboard_stats(1)["latest_overall"])
+
+    def test_interview_history_shows_owned_sessions_and_feedback_links(self):
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, created_at)
+                VALUES ('Test User', 'test@example.com', 'hash', '2026-01-01 00:00:00')
+                """
+            )
+            conn.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, created_at)
+                VALUES ('Other User', 'other@example.com', 'hash', '2026-01-01 00:00:00')
+                """
+            )
+            conn.executemany(
+                """
+                INSERT INTO interviews (
+                    user_id, category, mode, status, total_questions, overall_score,
+                    verbal_score, nonverbal_score, summary_json, started_at, completed_at
+                )
+                VALUES (?, ?, 'Live', ?, 3, 80, 82, 0, ?, '2026-01-02 10:00:00', ?)
+                """,
+                [
+                    (1, "HR Interview", "completed", '{"has_nonverbal": false}', "2026-01-02 10:15:00"),
+                    (1, "Technical Interview", "in_progress", "{}", None),
+                    (2, "Private Interview", "completed", "{}", "2026-01-02 10:15:00"),
+                ],
+            )
+
+        from app import app as flask_app
+
+        with flask_app.test_client() as client:
+            with client.session_transaction() as session:
+                session["user_id"] = 1
+            response = client.get("/interview-history")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"HR Interview", response.data)
+        self.assertIn(b"Technical Interview", response.data)
+        self.assertNotIn(b"Private Interview", response.data)
+        self.assertIn(b"/report/1", response.data)
+        self.assertIn(b"/interview/2", response.data)
 
     def test_dashboard_recommends_weakest_skill_and_tracks_its_change(self):
         with get_connection() as conn:

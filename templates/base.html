@@ -39,6 +39,9 @@
               <a href="{{ url_for('dashboard') }}" {% if request.path.startswith('/dashboard') %}aria-current="page"{% endif %}>Dashboard</a>
             </li>
             <li>
+              <a href="{{ url_for('interview_history_page') }}" {% if request.path == '/interview-history' %}aria-current="page"{% endif %}>Interview History</a>
+            </li>
+            <li>
               <a href="{{ url_for('resume_practice') }}" {% if request.path.startswith('/resume-practice') %}aria-current="page"{% endif %}>Resume Practice</a>
             </li>
             <li>

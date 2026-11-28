@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Interview History — AI Mock Interview Platform{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Your Practice</span>
+    <h1>Interview History &amp; Feedback</h1>
+    <p>Review every interview you have participated in and reopen its detailed feedback report.</p>
+  </div>
+  <div class="hero-actions">
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Dashboard</a>
+    <a href="{{ url_for('setup_page') }}" class="btn btn-primary">Start New Interview</a>
+  </div>
+</section>
+
+<section class="section-block">
+  <div tabindex="0" role="region" aria-labelledby="history-table-caption" class="table-wrapper">
+    <table class="history-table">
+      <caption id="history-table-caption">All Interview Sessions</caption>
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Category</th>
+          <th scope="col">Mode</th>
+          <th scope="col">Status</th>
+          <th scope="col">Verbal</th>
+          <th scope="col">Non-Verbal</th>
+          <th scope="col">Overall</th>
+          <th scope="col">Feedback</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if interviews %}
+          {% for item in interviews %}
+            <tr>
+              <th scope="row">{{ item.completed_at or item.started_at }}</th>
+              <td data-label="Category">{{ item.category }}</td>
+              <td data-label="Mode">{{ item.mode }}</td>
+              <td data-label="Status">
+                {% if item.status == 'completed' %}
+                  <span class="badge badge-success">Completed</span>
+                {% else %}
+                  <span class="badge badge-warning">In progress</span>
+                {% endif %}
+              </td>
+              <td data-label="Verbal">
+                {% if item.status == 'completed' %}{{ item.verbal_score }}%{% else %}—{% endif %}
+              </td>
+              <td data-label="Non-Verbal">
+                {% if item.status == 'completed' and item.summary.get('has_nonverbal') %}
+                  {{ item.nonverbal_score }}%
+                {% else %}
+                  N/A
+                {% endif %}
+              </td>
+              <td data-label="Overall">
+                {% if item.status == 'completed' %}<strong>{{ item.overall_score }}%</strong>{% else %}—{% endif %}
+              </td>
+              <td data-label="Feedback">
+                {% if item.status == 'completed' %}
+                  <a class="btn btn-secondary btn-sm" href="{{ url_for('report_page', interview_id=item.id) }}">View Feedback</a>
+                {% else %}
+                  <a class="btn btn-primary btn-sm" href="{{ url_for('interview_page', interview_id=item.id) }}">Continue Interview</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="8">You have not participated in any interviews yet.</td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

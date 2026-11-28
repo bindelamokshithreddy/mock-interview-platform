@@ -22,9 +22,9 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Uses **MediaPipe** and **OpenCV** (with automatic OpenCV Haar Cascade fallback when MediaPipe solutions are unavailable) to evaluate **face visibility**, **head position**, **basic posture**, and **camera orientation**.
    - Shows a reminder below the camera metrics after the face is not detected in consecutive frames. It clears as soon as the face detector sees a face again; turning or sitting off-center does not trigger a visibility warning. The interview continues.
    - Explicitly measures visible camera framing indicators only — it does **not** claim to detect emotions or internal confidence.
-6. **Feedback Report & Dashboard (`templates/report.html`, `templates/dashboard.html`, `static/js/charts.js`)**
+6. **Feedback Reports & Interview History (`templates/report.html`, `templates/interview_history.html`, `templates/dashboard.html`, `static/js/charts.js`)**
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
-   - Dashboard includes average, best, and latest overall scores, completed interview history, and an adaptive practice recommendation with skill trends.
+   - Dashboard includes average, best, and latest overall scores, completed interview history, and an adaptive practice recommendation with skill trends. The Interview History page lists all sessions and links to each completed feedback report.
 7. **Resume-based Practice (`templates/resume_setup.html`, `backend/resume_interviewer.py`)**
    - Upload a PDF, DOCX, or TXT resume to generate questions using only experience and project details extracted from it, with optional browser voice playback. The original resume file is not saved.
 

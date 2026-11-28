@@ -60,7 +60,7 @@
   <div class="section-header">
     <span class="eyebrow">Personalized Interview</span>
     <h2 id="resume-practice-title">Practice with your resume</h2>
-    <p>Upload a resume, add a target role, and get questions based on your experience. Questions can be read aloud.</p>
+    <p>Upload a resume to get questions based only on your experience. Questions can be read aloud.</p>
   </div>
   <a href="{{ url_for('resume_practice') }}" class="btn btn-primary">Prepare from Resume</a>
 </section>
@@ -85,6 +85,11 @@
 </section>
 
 <section class="section-block">
+  <div class="section-header">
+    <h2>Completed Interview History</h2>
+    <p>Review your past scores and open a detailed feedback report.</p>
+    <a href="{{ url_for('interview_history_page') }}" class="btn btn-secondary">View All Interviews</a>
+  </div>
   <div tabindex="0" role="region" aria-labelledby="history-table-caption" class="table-wrapper">
     <table class="history-table">
       <caption id="history-table-caption">Interview History</caption>
