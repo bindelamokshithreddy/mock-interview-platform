@@ -132,7 +132,7 @@ def handle_login() -> Any:
 
 
 @app.route("/auth/logout", methods=["POST"])
-@app.route("/logout")
+@app.route("/logout", methods=["GET", "POST"])
 def handle_logout() -> Any:
     """Sign the user out cleanly."""
     session.clear()

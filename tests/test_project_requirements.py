@@ -136,6 +136,24 @@ class AuthenticationPersistenceTests(unittest.TestCase):
             count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         self.assertEqual(count, 1)
 
+    def test_sign_out_form_post_clears_the_session(self):
+        from flask import url_for
+
+        from app import app as flask_app
+
+        with flask_app.test_request_context():
+            logout_url = url_for("handle_logout")
+
+        with flask_app.test_client() as client:
+            with client.session_transaction() as session:
+                session["user_id"] = 1
+            response = client.post(logout_url)
+
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.headers["Location"], "/")
+            with client.session_transaction() as session:
+                self.assertNotIn("user_id", session)
+
 
 class AdaptivePracticeRouteTests(unittest.TestCase):
     def setUp(self):
