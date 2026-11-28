@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-function createInterviewHarness(frameMetrics, mode = "Live", autoSpeakQuestions = false) {
+function createInterviewHarness(frameMetrics, mode = "Live", autoSpeakQuestions = false, fetchImpl) {
   const elements = new Map();
   const timeouts = [];
   const intervals = [];
@@ -85,10 +85,12 @@ function createInterviewHarness(frameMetrics, mode = "Live", autoSpeakQuestions 
       createElement: () => canvas,
       getElementById: getElement,
     },
-    fetch: async () => ({
-      ok: true,
-      json: async () => frameMetrics.shift(),
-    }),
+    fetch:
+      fetchImpl ||
+      (async () => ({
+        ok: true,
+        json: async () => frameMetrics.shift(),
+      })),
     navigator: {
       mediaDevices: {
         getUserMedia: async () => {
@@ -192,6 +194,42 @@ test("warns when face is lost and clears immediately when detected again", async
   assert.equal(warning.hidden, true);
   assert.equal(harness.elements.get("answer-transcript").disabled, false);
   assert.equal(harness.elements.get("save-next-btn").disabled, false);
+});
+
+test("serializes frame analysis so stale frames cannot restore a cleared warning", async () => {
+  const pendingResponses = [];
+  const harness = createInterviewHarness(
+    [],
+    "Live",
+    false,
+    () =>
+      new Promise((resolve) => {
+        pendingResponses.push(resolve);
+      })
+  );
+  const warning = harness.elements.get("attention-warning");
+  const response = (metrics) => ({
+    ok: true,
+    json: async () => metrics,
+  });
+
+  await waitForCameraStartup();
+  const firstFrame = harness.timeouts[0]();
+  await harness.intervals[0]();
+  await harness.intervals[0]();
+  assert.equal(pendingResponses.length, 1);
+
+  pendingResponses[0](response({ analyzed: true, face_visible: false }));
+  await firstFrame;
+  const secondFrame = harness.intervals[0]();
+  pendingResponses[1](response({ analyzed: true, face_visible: false }));
+  await secondFrame;
+  assert.equal(warning.hidden, false);
+
+  const recoveredFrame = harness.intervals[0]();
+  pendingResponses[2](response(facingCamera));
+  await recoveredFrame;
+  assert.equal(warning.hidden, true);
 });
 
 test("does not request the webcam when an interview starts in Demo Mode", async () => {

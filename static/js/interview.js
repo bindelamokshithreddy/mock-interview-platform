@@ -73,6 +73,7 @@
 
   let cameraStream = null;
   let frameSampleInterval = null;
+  let frameAnalysisInFlight = false;
   const attentionWarningSamples = 2;
   let offCameraSamples = 0;
   const captureCanvas = document.createElement("canvas");
@@ -309,14 +310,16 @@
   }
 
   async function sampleAndAnalyzeFrame() {
-    if (!cameraStream || webcamVideo.readyState < 2) return;
+    if (frameAnalysisInFlight || !cameraStream || webcamVideo.readyState < 2) return;
     const ctx = captureCanvas.getContext("2d");
     if (!ctx) return;
 
-    ctx.drawImage(webcamVideo, 0, 0, captureCanvas.width, captureCanvas.height);
-    const dataUrl = captureCanvas.toDataURL("image/jpeg", 0.72);
+    const streamAtCapture = cameraStream;
+    frameAnalysisInFlight = true;
 
     try {
+      ctx.drawImage(webcamVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+      const dataUrl = captureCanvas.toDataURL("image/jpeg", 0.72);
       const res = await fetch(`/api/interview/${interviewId}/analyze-frame`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -324,7 +327,7 @@
       });
       if (!res.ok) return;
       const metrics = await res.json();
-      if (!cameraStream || currentMode !== "Live") return;
+      if (cameraStream !== streamAtCapture || currentMode !== "Live") return;
       draftState[currentIndex].frameResults.push(metrics);
       updateAttentionWarning(metrics);
 
@@ -336,6 +339,8 @@
       else nvPostureEl.textContent = "Checking...";
     } catch {
       // Ignore transient frame failures without interrupting the user
+    } finally {
+      frameAnalysisInFlight = false;
     }
   }
 
