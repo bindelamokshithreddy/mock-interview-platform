@@ -9,8 +9,20 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Generator
 
-import psycopg
-from psycopg.rows import dict_row
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    class _PsycopgUnavailable:
+        @staticmethod
+        def connect(*args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError(
+                "PostgreSQL support is unavailable. Install a working psycopg "
+                "binary or run the app with DATABASE_URL unset."
+            )
+
+    psycopg = _PsycopgUnavailable()
+    dict_row = None
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.path.join(BASE_DIR, "mock_interview.db")

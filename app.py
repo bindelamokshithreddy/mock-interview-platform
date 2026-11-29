@@ -27,7 +27,7 @@ from backend.auth import (
 )
 from backend.nonverbal_analyzer import DISCLAIMER as NONVERBAL_DISCLAIMER
 from backend.nonverbal_analyzer import aggregate_nonverbal_metrics, analyzer as nv_analyzer
-from backend.questions import CATEGORIES, generate_questions
+from backend.questions import CATEGORIES, ROLES, generate_questions
 from backend.resume_interviewer import (
     MAX_RESUME_BYTES,
     ResumeDocumentError,
@@ -260,6 +260,9 @@ def setup_page() -> Any:
         category = request.form.get("category", "General Interview")
         if category not in CATEGORIES:
             category = "General Interview"
+        role = request.form.get("role", "")
+        if role not in ROLES:
+            role = "Software Engineer"
         practice_focus = request.form.get("practice_focus", "")
         if practice_focus not in PRACTICE_FOCUSES:
             practice_focus = ""
@@ -273,7 +276,7 @@ def setup_page() -> Any:
         if mode not in ("Live", "Demo"):
             mode = "Live"
 
-        questions = generate_questions(category, question_count)
+        questions = generate_questions(category, question_count, role=role)
         interview_id = create_interview(
             user_id=user["id"],
             category=category,
@@ -287,6 +290,7 @@ def setup_page() -> Any:
                     json.dumps(
                         {
                             "questions": questions,
+                            "role": role,
                             "practice_focus": practice_focus,
                             "auto_speak_questions": True,
                         }
@@ -299,13 +303,18 @@ def setup_page() -> Any:
     selected_category = request.args.get("category", "HR Interview")
     if selected_category not in CATEGORIES:
         selected_category = "HR Interview"
+    selected_role = request.args.get("role", "Software Engineer")
+    if selected_role not in ROLES:
+        selected_role = "Software Engineer"
     practice_focus = request.args.get("focus", "")
     if practice_focus not in PRACTICE_FOCUSES:
         practice_focus = ""
     return render_template(
         "setup.html",
         categories=CATEGORIES,
+        roles=ROLES,
         selected_category=selected_category,
+        selected_role=selected_role,
         practice_focus=practice_focus,
     )
 
@@ -336,6 +345,7 @@ def interview_page(interview_id: int) -> Any:
         existing_answers=existing_answers,
         nonverbal_engine=nv_analyzer.engine_name,
         nonverbal_disclaimer=NONVERBAL_DISCLAIMER,
+        selected_role=interview.get("summary", {}).get("role", ""),
         practice_focus=interview.get("summary", {}).get("practice_focus", ""),
         auto_speak_questions=bool(
             interview.get("summary", {}).get("auto_speak_questions", True)

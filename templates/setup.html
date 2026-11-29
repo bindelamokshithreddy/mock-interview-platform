@@ -47,9 +47,22 @@
       </div>
     </fieldset>
 
+    <fieldset class="fieldset-clean">
+      <legend>2. Select Target Role</legend>
+      <div class="field">
+        <label for="target-role">Role you want to interview for</label>
+        <span id="target-role-hint" class="hint">Questions will be generated specifically for this role.</span>
+        <select id="target-role" name="role" aria-describedby="target-role-hint" required>
+          {% for role in roles %}
+            <option value="{{ role }}" {% if selected_role == role %}selected{% endif %}>{{ role }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </fieldset>
+
     <div class="form-row-two">
       <div class="field">
-        <label for="question-count">2. Number of Questions</label>
+        <label for="question-count">3. Number of Questions</label>
         <span id="q-count-hint" class="hint">Questions are displayed one at a time.</span>
         <select id="question-count" name="question_count" aria-describedby="q-count-hint">
           <option value="3" selected>3 Questions (Quick Practice)</option>
@@ -59,7 +72,7 @@
       </div>
 
       <div class="field">
-        <label for="practice-mode">3. Practice Mode</label>
+        <label for="practice-mode">4. Practice Mode</label>
         <span id="mode-hint" class="hint">Use Demo Mode if your device has no mic or webcam.</span>
         <select id="practice-mode" name="mode" aria-describedby="mode-hint">
           <option value="Live" selected>Live Mic &amp; Webcam (with typed fallback)</option>

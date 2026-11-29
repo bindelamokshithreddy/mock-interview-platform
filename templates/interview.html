@@ -10,6 +10,9 @@
   </div>
   <div class="question-meta">
     <span class="badge badge-primary" id="mode-badge">Mode: {{ interview.mode }}</span>
+    {% if selected_role %}
+      <span class="badge">Role: {{ selected_role }}</span>
+    {% endif %}
     <span class="badge" id="engine-badge">Visual Engine: {{ nonverbal_engine }}</span>
   </div>
 </section>
@@ -79,13 +82,14 @@
       <div class="webcam-placeholder" id="webcam-placeholder">
         <div>
           <strong>Webcam is currently off</strong>
-          <p style="margin: 0.35rem 0 0;">In Live Mode, the camera starts automatically when the interview begins. Allow camera access for framing and posture feedback.</p>
+          <p style="margin: 0.35rem 0 0;">In Live Mode, allow camera access for framing and posture feedback. Use "Enable Camera" to retry permission or playback.</p>
         </div>
       </div>
     </div>
 
     <div class="control-bar">
       <button type="button" class="btn btn-ghost btn-sm" id="simulate-demo-btn">Switch to Demo Mode</button>
+      <button type="button" class="btn btn-secondary btn-sm" id="enable-camera-btn">Enable Camera</button>
     </div>
 
     <div class="nv-live-grid">

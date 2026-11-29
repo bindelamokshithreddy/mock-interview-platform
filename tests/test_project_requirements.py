@@ -8,6 +8,7 @@ from unittest.mock import patch
 import numpy as np
 
 from backend.auth import authenticate_user, register_user
+from backend.questions import generate_questions
 from backend.nonverbal_analyzer import (
     NonVerbalAnalyzer,
     aggregate_nonverbal_metrics,
@@ -260,6 +261,7 @@ class AdaptivePracticeRouteTests(unittest.TestCase):
                 "/setup",
                 data={
                     "category": "Technical Interview",
+                    "role": "Backend Developer",
                     "question_count": "3",
                     "mode": "Demo",
                     "practice_focus": "Question relevance",
@@ -278,6 +280,8 @@ class AdaptivePracticeRouteTests(unittest.TestCase):
             ).fetchone()[0]
         summary = json.loads(summary_json)
         self.assertEqual(summary["practice_focus"], "Question relevance")
+        self.assertEqual(summary["role"], "Backend Developer")
+        self.assertTrue(all("role_backend_developer_" in item["id"] for item in summary["questions"]))
         self.assertTrue(summary["auto_speak_questions"])
         self.assertIn(b'"autoSpeakQuestions": true', interview_page.data)
         script_version = os.stat(

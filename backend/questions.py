@@ -11,6 +11,18 @@ CATEGORIES = [
     "General Interview",
 ]
 
+ROLES = [
+    "Software Engineer",
+    "Frontend Developer",
+    "Backend Developer",
+    "Full Stack Developer",
+    "Data Analyst",
+    "Data Scientist",
+    "DevOps Engineer",
+    "QA Engineer",
+    "Product Manager",
+]
+
 QUESTION_BANK: dict[str, list[dict[str, Any]]] = {
     "HR Interview": [
         {
@@ -219,11 +231,132 @@ QUESTION_BANK: dict[str, list[dict[str, Any]]] = {
     ],
 }
 
+ROLE_QUESTION_BANK: dict[str, list[dict[str, Any]]] = {}
 
-def generate_questions(category: str, count: int = 3) -> list[dict[str, Any]]:
-    """Return a randomized non-repeating set of questions for the selected category."""
-    normalized = category if category in QUESTION_BANK else "General Interview"
-    pool = list(QUESTION_BANK[normalized])
+
+def _add_role_questions(
+    role: str,
+    topics: list[tuple[str, str, list[str], str]],
+) -> None:
+    ROLE_QUESTION_BANK[role] = [
+        {
+            "id": f"role_{role.lower().replace(' ', '_')}_{index + 1}",
+            "question": question,
+            "tip": tip,
+            "keywords": keywords,
+            "sample_demo_answer": sample_answer,
+        }
+        for index, (question, tip, keywords, sample_answer) in enumerate(topics)
+    ]
+
+
+_add_role_questions(
+    "Software Engineer",
+    [
+        ("How would you design, test, and deploy a software feature end to end?", "Explain requirements, implementation, testing, observability, and rollout.", ["requirements", "design", "testing", "deployment", "monitoring"], "I would clarify the requirements and acceptance criteria, choose a small implementation that fits the existing architecture, add unit and integration tests, and verify staging behavior. I would then deploy behind a feature flag or gradual rollout and monitor logs and errors."),
+        ("Describe how you would debug a production issue that is hard to reproduce.", "Use logs, metrics, tracing, isolation, and a safe verification step.", ["logs", "metrics", "trace", "reproduce", "rollback", "monitor"], "I would first protect customer impact and inspect recent releases, logs, metrics, and traces. Then I would reduce the issue to the smallest reproducible case and compare it with working traffic before applying a rollback or a narrowly scoped fix."),
+        ("How do you balance clean code with fast delivery?", "Show that tradeoffs are explicit and complexity is managed incrementally.", ["tradeoff", "maintainable", "scope", "testing", "refactor"], "I start by choosing the simplest maintainable design and make risks visible before delivery. I protect behavior with tests and keep a short follow-up plan for worthwhile refactoring instead of allowing avoidable design debt."),
+        ("Explain how you would choose a data structure for a performance-sensitive feature.", "Discuss access patterns, memory, complexity, and measurement.", ["complexity", "memory", "lookup", "collection", "benchmark"], "I would identify the actual access patterns and constraints, then compare structures by lookup, insertion, and memory cost. I would prototype the likely bottlenecks and benchmark with representative data before finalizing the choice."),
+        ("Tell me about a code review where you gave or received important technical feedback.", "Focus on evidence, respectful communication, and the resulting improvement.", ["review", "feedback", "quality", "collaboration", "change"], "In one review, I noticed that a new helper combined validation and persistence and would be difficult to test. I suggested separating the concerns and proposed a concrete example. The team agreed, and the follow-up tests became clearer and faster to run."),
+    ],
+)
+
+_add_role_questions(
+    "Frontend Developer",
+    [
+        ("How do you make a complex web page accessible and responsive?", "Cover semantic HTML, keyboard use, testing, and layout.", ["semantic", "keyboard", "aria", "responsive", "screen reader"], "I start with semantic HTML and a logical DOM order, then add only the ARIA that is necessary. I test keyboard navigation and screen-reader behavior, and I use responsive layouts that do not depend on a single viewport size."),
+        ("How would you improve the performance of a slow React or JavaScript interface?", "Measure first, then address rendering, payload, and network work.", ["profile", "render", "bundle", "network", "cache"], "I would collect browser traces and Core Web Vitals before changing code. Based on the evidence, I might remove unnecessary renders, split the bundle, defer non-critical assets, or improve API payloads."),
+        ("Describe how you handle state management in a frontend application.", "Separate server state, local state, and global state with clear ownership.", ["state", "cache", "global", "component", "server"], "I keep data close to the component that owns it and distinguish server cache from interaction state. For cross-page state, I use the smallest shared store that provides predictable updates."),
+        ("How do you test frontend components?", "Discuss behavior tests, accessibility checks, and integration boundaries.", ["unit", "integration", "accessibility", "browser", "mock"], "I test component behavior and user interactions rather than implementation details, with integration tests around API boundaries. I also include keyboard and accessibility checks in automated or browser-driven tests."),
+        ("How would you build a reusable design-system component?", "Address API design, edge cases, accessibility, and documentation.", ["props", "variants", "a11y", "tokens", "documentation"], "I would define a small, predictable component API and use design tokens for visual consistency. I would document variants, keyboard behavior, and edge cases, then test the component in representative layouts."),
+    ],
+)
+
+_add_role_questions(
+    "Backend Developer",
+    [
+        ("How would you design a reliable REST or HTTP API?", "Mention resources, status codes, validation, idempotency, and versioning.", ["endpoint", "validation", "status", "idempotency", "version"], "I would define stable resource-oriented endpoints and consistent validation and error responses. I would make mutating operations idempotent where possible and document pagination, authentication, and versioning behavior."),
+        ("How do you prevent and diagnose database performance problems?", "Discuss indexes, query plans, transactions, and connection pooling.", ["index", "query", "execution plan", "transaction", "connection"], "I start by measuring slow queries and reviewing execution plans. Then I add appropriate indexes, reduce unnecessary reads or N+1 queries, and verify transaction and connection-pool behavior."),
+        ("How would you secure a backend service?", "Cover authentication, authorization, input validation, secrets, and auditing.", ["authentication", "authorization", "validation", "secrets", "audit"], "I would authenticate requests, enforce authorization at every protected operation, validate inputs, and keep secrets outside source control. I would also add audit logs and rate limiting for sensitive endpoints."),
+        ("Explain an approach for processing a background job safely.", "Include retries, deduplication, failure handling, and observability.", ["queue", "retry", "idempotency", "dead letter", "logging"], "I would use a durable queue and make the worker operation idempotent. Retries should use limits and backoff, permanent failures should be visible, and job metrics and logs should connect to a traceable record."),
+        ("How do you choose between synchronous and asynchronous communication?", "Compare latency, coupling, reliability, and operational complexity.", ["latency", "coupling", "queue", "retry", "consistency"], "I prefer a synchronous request for an immediate and strongly consistent result. When work can be delayed or retried, an asynchronous queue can reduce coupling and absorb traffic spikes, but it adds delivery and ordering concerns."),
+    ],
+)
+
+_add_role_questions(
+    "Full Stack Developer",
+    [
+        ("How would you build a full-stack feature from the UI to the database?", "Trace requirements across API, state, storage, tests, and deployment.", ["ui", "api", "database", "tests", "deployment"], "I would begin by defining the user flow and API contract, then implement the UI and backend with end-to-end tests. I would prepare migrations, environment configuration, and monitoring before deploying the feature."),
+        ("How do you decide what belongs in the frontend and what belongs in the backend?", "Use security, source of truth, validation, and user responsiveness.", ["validation", "security", "source of truth", "latency", "ownership"], "The server owns authorization and the authoritative rules, while the frontend owns immediate interaction and accessible presentation. I duplicate essential validation for a better experience but never rely on frontend validation alone."),
+        ("Describe how you troubleshoot a request that fails across several layers.", "Correlate browser, network, API, database, and logs.", ["browser", "network", "api", "database", "trace"], "I would start with a reproducible request and trace its request ID through browser network data and server logs. Then I would isolate whether the failure is in validation, authentication, application logic, or storage."),
+        ("How do you protect a full-stack app from common security risks?", "Cover OWASP basics, escaping, CORS, authentication, and dependencies.", ["xss", "csrf", "cors", "authentication", "dependency"], "I would use framework escaping, secure authentication and authorization, strict CORS and CSRF protections where appropriate, and output-safe validation. I would also keep dependencies updated and run security-focused tests."),
+        ("How do you divide work and communicate across a full-stack team?", "Show clear interfaces, ownership, progress updates, and integration practices.", ["contract", "ownership", "integration", "communication", "review"], "I agree on API contracts and acceptance criteria early, make ownership explicit, and integrate often. I provide concise progress updates and surface interface risks before they become last-minute blockers."),
+    ],
+)
+
+_add_role_questions(
+    "Data Analyst",
+    [
+        ("How would you investigate a sudden drop in a key business metric?", "Use segmentation, trends, data quality checks, and a clear hypothesis.", ["trend", "segment", "hypothesis", "data quality", "metric"], "I would confirm the data pipeline and metric definition, inspect the trend over the same population, and segment by the dimensions most likely to explain the change. I would test the leading hypothesis before presenting a conclusion."),
+        ("Explain the difference between correlation and causation in a business analysis.", "Use evidence, confounding variables, and experiment design.", ["correlation", "causation", "confounder", "experiment", "bias"], "Correlation describes a relationship, but it does not prove that one variable caused another. I would look for confounders and, when feasible, use a controlled experiment or a clearly stated causal framework."),
+        ("How do you ensure that a dashboard is accurate and useful?", "Discuss definitions, data lineage, validation, and user needs.", ["definition", "lineage", "validation", "kpi", "stakeholder"], "I align KPI definitions and grain with stakeholders, validate totals against source systems, and document lineage. I also test filters and edge cases and keep the dashboard focused on decisions."),
+        ("What SQL concepts do you use to answer complex business questions?", "Mention joins, windows, CTEs, aggregation, and query validation.", ["join", "window", "cte", "aggregate", "filter"], "I use joins and CTEs to express the grain clearly, window functions for rankings or trends, and aggregation for summary metrics. I validate totals and inspect edge records before trusting the result."),
+        ("How do you communicate findings to a nontechnical stakeholder?", "Lead with insight, evidence, limitations, and action.", ["insight", "story", "evidence", "limitation", "action"], "I lead with the decision or change the analysis implies, then show only the evidence needed to support it. I state limitations and uncertainty and recommend a specific next action."),
+    ],
+)
+
+_add_role_questions(
+    "Data Scientist",
+    [
+        ("How would you frame a machine-learning problem from a business objective?", "Clarify outcome, baseline, label quality, metric, and constraints.", ["objective", "baseline", "label", "metric", "leakage"], "I would translate the objective into a prediction or decision problem and identify the correct label and evaluation window. I would establish a simple baseline and check data leakage and operational constraints."),
+        ("How do you choose and report an evaluation metric?", "Link metric choice to class balance and business cost.", ["precision", "recall", "auc", "cost", "baseline"], "I choose a metric that reflects the business cost of each error and examine class balance. I report confidence intervals and a baseline, not only an aggregate score."),
+        ("What steps help prevent data leakage?", "Mention temporal splits, fitted transformations, and pipeline isolation.", ["split", "pipeline", "temporal", "transform", "validation"], "I make the validation split before fitting transformations and use a temporal split when the data is time-dependent. I keep preprocessing inside the same pipeline for every training and test fold."),
+        ("How would you monitor a model after deployment?", "Discuss drift, quality, bias, incident triggers, and retraining.", ["drift", "performance", "fairness", "alert", "retrain"], "I would monitor input drift, prediction distribution, downstream outcomes, and performance where labels are available. Clear alerts and ownership should trigger investigation or retraining rather than an automatic release."),
+        ("How do you explain a model result to a product team?", "Use plain language, uncertainty, examples, and limitations.", ["feature", "explanation", "uncertainty", "limitation", "impact"], "I explain the model's input, output, and likely failure cases in terms of the product decision. I include uncertainty and examples of errors instead of overstating a causal or exact interpretation."),
+    ],
+)
+
+_add_role_questions(
+    "DevOps Engineer",
+    [
+        ("How would you design a CI/CD pipeline for a production service?", "Cover build, tests, artifacts, environments, approval, and rollback.", ["build", "test", "artifact", "deployment", "rollback"], "I would build an immutable artifact once and run fast validation before promotion to staging and production. Deployments would be repeatable and observable, with approvals and automated rollback criteria."),
+        ("How do you handle secrets and configuration securely?", "Discuss secret managers, least privilege, rotation, and environment separation.", ["vault", "least privilege", "rotation", "environment", "audit"], "I keep secrets in a dedicated secret manager and grant only the permissions required by the service. I rotate credentials regularly and keep environment-specific configuration outside source control."),
+        ("Describe how you would improve infrastructure reliability.", "Use SLIs, SLOs, redundancy, load tests, and incident review.", ["sli", "slo", "redundancy", "capacity", "incident"], "I would define user-facing SLIs and SLOs, identify single points of failure, and test capacity and failure recovery. Incident reviews would produce owners and concrete preventative actions."),
+        ("How do you troubleshoot a container or Kubernetes deployment?", "Correlate manifests, events, logs, resources, probes, and networking.", ["pod", "logs", "event", "probe", "network", "resource"], "I would inspect rollout status and events, container logs, probe and resource settings, and network connectivity. I would change one likely cause at a time and verify the pod reaches readiness."),
+        ("How do you reduce cloud cost without harming reliability?", "Discuss rightsizing, scheduling, storage lifecycle, and measurement.", ["cost", "rightsize", "schedule", "storage", "budget"], "I would tag resources, set budgets, and measure unit cost per workload. Then I would remove idle resources, rightsize with utilization data, schedule non-production workloads, and protect capacity reserves."),
+    ],
+)
+
+_add_role_questions(
+    "QA Engineer",
+    [
+        ("How do you decide what to automate in a test suite?", "Consider risk, repetition, stability, feedback speed, and maintenance.", ["risk", "automation", "regression", "stable", "maintenance"], "I prioritize critical flows that are repeated, automatable, and stable. I keep a smaller set of fast unit and API checks and reserve broad browser automation for high-value scenarios."),
+        ("Describe how you report a software defect.", "Include reproduction, environment, evidence, severity, and expected behavior.", ["reproduce", "environment", "severity", "evidence", "expected"], "I include clear prerequisites and reproduction steps, the actual and expected behavior, environment details, severity, and evidence such as logs or screenshots. I keep the report focused so developers can reproduce it quickly."),
+        ("How would you test an API that has many edge cases?", "Discuss contract, boundaries, data setup, status codes, and negative tests.", ["contract", "boundary", "auth", "status", "negative"], "I would establish the API contract and test valid and invalid boundaries, authentication, authorization, and required status codes. I would automate reusable setup and include malformed and missing data cases."),
+        ("How do you balance speed with test coverage?", "Use risk-based prioritization and layered test feedback.", ["risk", "coverage", "layer", "smoke", "release"], "I map release risk and place the fastest checks at lower layers. Smoke tests protect immediate delivery, while targeted integration and exploratory tests cover changing or high-risk areas."),
+        ("How do you participate in an agile quality process?", "Mention refinement, acceptance criteria, shift-left testing, and retrospectives.", ["refinement", "acceptance", "shift left", "exploratory", "retrospective"], "I join refinement to clarify acceptance criteria and identify risks early. I add test ideas to the workflow and use exploratory sessions and retrospectives to improve coverage for future work."),
+    ],
+)
+
+_add_role_questions(
+    "Product Manager",
+    [
+        ("How do you decide which feature to build next?", "Use user impact, evidence, strategic fit, effort, and tradeoffs.", ["impact", "evidence", "priority", "effort", "strategy"], "I compare opportunities using user impact, evidence, strategic fit, effort, and risk. I make assumptions explicit and choose the smallest experiment that can validate a priority."),
+        ("How would you handle conflicting feedback from stakeholders?", "Clarify goals, users, evidence, authority, and a shared decision process.", ["stakeholder", "user", "evidence", "tradeoff", "alignment"], "I separate the underlying goals and identify who represents the affected user. I compare evidence and constraints, explain the tradeoff, and reach a documented decision with an owner."),
+        ("Describe how you write a useful product requirement.", "Include problem, outcome, users, scope, constraints, and metrics.", ["problem", "outcome", "scope", "acceptance", "metric"], "I start with the user problem and desired outcome, then define the target users, scope, constraints, and success metric. Acceptance criteria give engineering and QA a clear shared definition."),
+        ("How do you measure whether a launched feature succeeded?", "Define leading and lagging metrics before launch and inspect segments.", ["metric", "baseline", "adoption", "outcome", "segment"], "I define a baseline and one leading and one lagging outcome metric before launch. I inspect adoption and negative signals across relevant segments rather than relying only on a launch date."),
+        ("Tell me how you would respond when a launch underperforms.", "Diagnose product, delivery, adoption, measurement, and next experiment.", ["underperform", "diagnose", "adoption", "experiment", "iterate"], "I would verify the measurement, separate delivery issues from user response, and examine the funnel and feedback. Then I would prioritize a focused experiment or a decision to change or stop the feature."),
+    ],
+)
+
+
+def generate_questions(category: str, count: int = 3, role: str | None = None) -> list[dict[str, Any]]:
+    """Return role-specific questions, or category questions for older interview flows."""
+    if role in ROLE_QUESTION_BANK:
+        pool = list(ROLE_QUESTION_BANK[role])
+    else:
+        normalized = category if category in QUESTION_BANK else "General Interview"
+        pool = list(QUESTION_BANK[normalized])
     safe_count = max(1, min(int(count), len(pool)))
     chosen = random.sample(pool, safe_count)
     return [

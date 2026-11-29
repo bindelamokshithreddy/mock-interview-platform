@@ -49,6 +49,7 @@
   const finishBtn = document.getElementById("finish-interview-btn");
 
   const simulateDemoBtn = document.getElementById("simulate-demo-btn");
+  const enableCameraBtn = document.getElementById("enable-camera-btn");
   const webcamVideo = document.getElementById("webcam-video");
   const webcamPlaceholder = document.getElementById("webcam-placeholder");
   const cameraStatusBadge = document.getElementById("camera-status-badge");
@@ -370,6 +371,10 @@
     webcamPlaceholder.hidden = false;
     cameraStatusBadge.textContent = "Camera Off";
     cameraStatusBadge.className = "badge";
+    if (enableCameraBtn) {
+      enableCameraBtn.disabled = false;
+      enableCameraBtn.textContent = "Enable Camera";
+    }
   }
 
   function waitForVideoFrame() {
@@ -383,6 +388,9 @@
       function finish(error) {
         clearTimeout(timeout);
         webcamVideo.removeEventListener("loadeddata", onLoadedData);
+        webcamVideo.removeEventListener("loadedmetadata", onLoadedData);
+        webcamVideo.removeEventListener("canplay", onLoadedData);
+        webcamVideo.removeEventListener("playing", onLoadedData);
         webcamVideo.removeEventListener("error", onError);
         if (error) reject(error);
         else resolve();
@@ -398,12 +406,19 @@
       }
 
       webcamVideo.addEventListener("loadeddata", onLoadedData);
+      webcamVideo.addEventListener("loadedmetadata", onLoadedData);
+      webcamVideo.addEventListener("canplay", onLoadedData);
+      webcamVideo.addEventListener("playing", onLoadedData);
       webcamVideo.addEventListener("error", onError);
     });
   }
 
   async function startWebcam() {
     if (cameraStream) return;
+    if (window.isSecureContext === false) {
+      showAlert("Camera access requires HTTPS or localhost. Open this app using a secure HTTPS address.", "warning");
+      return;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       showAlert("Webcam capture is not supported in this browser. Continuing with verbal/typed mode.", "warning");
       return;
@@ -426,6 +441,10 @@
 
       cameraStatusBadge.textContent = "Camera Active";
       cameraStatusBadge.className = "badge badge-success";
+      if (enableCameraBtn) {
+        enableCameraBtn.disabled = true;
+        enableCameraBtn.textContent = "Camera Enabled";
+      }
 
       setTimeout(sampleAndAnalyzeFrame, 800);
       frameSampleInterval = setInterval(sampleAndAnalyzeFrame, 2500);
@@ -568,6 +587,14 @@
         : "Switched back to Live Mode.",
       "info"
     );
+  });
+
+  enableCameraBtn?.addEventListener("click", async () => {
+    if (currentMode === "Demo") {
+      currentMode = "Live";
+      renderQuestion(currentIndex);
+    }
+    await startWebcam();
   });
 
   prevBtn.addEventListener("click", () => {
