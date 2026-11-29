@@ -124,6 +124,7 @@ function createInterviewHarness(frameMetrics, mode = "Live", autoSpeakQuestions 
 
   return {
     cameraRequestCount: () => cameraRequestCount,
+    canvas,
     elements,
     intervals,
     recognitions,
@@ -194,6 +195,19 @@ test("warns when face is lost and clears immediately when detected again", async
   assert.equal(warning.hidden, true);
   assert.equal(harness.elements.get("answer-transcript").disabled, false);
   assert.equal(harness.elements.get("save-next-btn").disabled, false);
+});
+
+test("preserves the webcam image aspect ratio for face detection", async () => {
+  const harness = createInterviewHarness([{ analyzed: false }]);
+  const video = harness.elements.get("webcam-video");
+  video.videoWidth = 640;
+  video.videoHeight = 360;
+
+  await waitForCameraStartup();
+  await harness.timeouts[0]();
+
+  assert.equal(harness.canvas.width, 320);
+  assert.equal(harness.canvas.height, 180);
 });
 
 test("serializes frame analysis so stale frames cannot restore a cleared warning", async () => {

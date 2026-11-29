@@ -321,6 +321,14 @@
     const ctx = captureCanvas.getContext("2d");
     if (!ctx) return;
 
+    const videoWidth = webcamVideo.videoWidth;
+    const videoHeight = webcamVideo.videoHeight;
+    if (videoWidth > 0 && videoHeight > 0) {
+      const scale = Math.min(1, 320 / videoWidth, 240 / videoHeight);
+      captureCanvas.width = Math.round(videoWidth * scale);
+      captureCanvas.height = Math.round(videoHeight * scale);
+    }
+
     const streamAtCapture = cameraStream;
     frameAnalysisInFlight = true;
 

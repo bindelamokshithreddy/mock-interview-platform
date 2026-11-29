@@ -258,7 +258,7 @@ class NonVerbalAnalyzer:
         # C. OpenCV Haar Cascade fallback
         if not face_visible and self._face_cascade is not None:
             faces = self._face_cascade.detectMultiScale(
-                gray, scaleFactor=1.15, minNeighbors=5, minSize=(48, 48)
+                gray, scaleFactor=1.1, minNeighbors=4, minSize=(32, 32)
             )
             if len(faces) > 0:
                 x, y, w, h = max(faces, key=lambda b: b[2] * b[3])

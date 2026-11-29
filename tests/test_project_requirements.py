@@ -563,6 +563,22 @@ class VerbalAnalyzerTests(unittest.TestCase):
         self.assertTrue(result["analyzed"])
         self.assertEqual(result["engine"], "OpenCV Basic Analysis")
 
+    def test_opencv_fallback_detects_smaller_faces(self):
+        class SmallFaceCascade:
+            def detectMultiScale(self, image, scaleFactor, minNeighbors, minSize):
+                if minSize[0] <= 40:
+                    return np.array([[140, 80, 40, 40]])
+                return np.empty((0, 4), dtype=int)
+
+        analyzer = NonVerbalAnalyzer()
+        analyzer._initialized = True
+        analyzer._engine_name = "OpenCV Basic Analysis"
+        analyzer._face_cascade = SmallFaceCascade()
+
+        result = analyzer.analyze_bgr_frame(np.zeros((240, 320, 3), dtype=np.uint8))
+
+        self.assertTrue(result["face_visible"])
+
 
 class DashboardStatsTests(unittest.TestCase):
     def setUp(self):
