@@ -104,8 +104,9 @@ def extract_resume_text(filename: str, content: bytes) -> str:
 def generate_resume_questions(
     resume_text: str,
     count: int = 3,
+    role: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Build interview questions using only details extracted from the resume."""
+    """Build resume-grounded interview questions for an optional target role."""
     details = _resume_details(resume_text)
     if not details:
         raise ResumeDocumentError(
@@ -113,36 +114,64 @@ def generate_resume_questions(
         )
 
     safe_count = max(1, min(int(count), 5))
-    question_templates = [
-        lambda detail: (
-            f'Your resume mentions "{detail}". What was your contribution and the outcome?'
-        ),
-        lambda detail: (
-            f'What was the most challenging part of "{detail}", and how did you address it?'
-        ),
-        lambda detail: (
-            f'How did you measure the success of "{detail}", and what would you improve?'
-        ),
-        lambda detail: (
-            f'What skills did you use to accomplish "{detail}"?'
-        ),
-        lambda detail: (
-            f'What would you improve if you revisited "{detail}"?'
-        ),
-    ]
+    if role:
+        question_templates = [
+            lambda detail: (
+                f'Your resume mentions "{detail}". What was your contribution and outcome, '
+                f'and how does it prepare you for a {role} role?'
+            ),
+            lambda detail: (
+                f'For a {role} role, what was the most challenging part of "{detail}", '
+                "and how did you address it?"
+            ),
+            lambda detail: (
+                f'How did you measure the success of "{detail}", what would you improve, '
+                f'and how does that experience relate to a {role} role?'
+            ),
+            lambda detail: (
+                f'Which skills from "{detail}" would help you succeed as a {role}, '
+                "and how did you use them?"
+            ),
+            lambda detail: (
+                f'What would you improve if you revisited "{detail}" for a {role} role?'
+            ),
+        ]
+    else:
+        question_templates = [
+            lambda detail: (
+                f'Your resume mentions "{detail}". What was your contribution and the outcome?'
+            ),
+            lambda detail: (
+                f'What was the most challenging part of "{detail}", and how did you address it?'
+            ),
+            lambda detail: (
+                f'How did you measure the success of "{detail}", and what would you improve?'
+            ),
+            lambda detail: (
+                f'What skills did you use to accomplish "{detail}"?'
+            ),
+            lambda detail: (
+                f'What would you improve if you revisited "{detail}"?'
+            ),
+        ]
 
     questions = []
     for index in range(safe_count):
         detail = details[index % len(details)]
+        tip = (
+            "Explain your specific contribution, the challenge, the actions you took, and the result."
+            if not role
+            else (
+                f"Explain your contribution, actions, and result, then connect the "
+                f"experience to the {role} role."
+            )
+        )
         questions.append(
             {
                 "question_index": index,
                 "id": f"resume_{index + 1}",
                 "question": question_templates[index % len(question_templates)](detail),
-                "tip": (
-                    "Explain your specific contribution, the challenge, the actions you took, "
-                    "and the result."
-                ),
+                "tip": tip,
                 "keywords": _keywords(detail)[:12],
                 "sample_demo_answer": (
                     "A strong answer would describe your personal contribution, the challenge, "

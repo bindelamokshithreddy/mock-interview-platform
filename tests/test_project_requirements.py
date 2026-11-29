@@ -388,6 +388,7 @@ class ResumePracticeTests(unittest.TestCase):
                 "/resume-practice",
                 data={
                     "question_count": "3",
+                    "role": "Data Analyst",
                     "mode": "Live",
                     "auto_speak_questions": "1",
                     "resume": (BytesIO(resume_content), "resume.txt"),
@@ -396,6 +397,8 @@ class ResumePracticeTests(unittest.TestCase):
             )
 
             self.assertIn(b'name="resume"', page.data)
+            self.assertIn(b'name="role"', page.data)
+            self.assertIn(b'value="Data Analyst"', page.data)
             self.assertNotIn(b'name="target_role"', page.data)
             self.assertNotIn(b'name="job_description"', page.data)
             self.assertEqual(response.status_code, 302)
@@ -405,6 +408,7 @@ class ResumePracticeTests(unittest.TestCase):
         interview = get_interview(interview_id, user_id=user_id)
         self.assertEqual(interview["category"], "Resume-Based Interview")
         self.assertTrue(interview["summary"]["resume_based"])
+        self.assertEqual(interview["summary"]["role"], "Data Analyst")
         self.assertTrue(interview["summary"]["auto_speak_questions"])
         self.assertEqual(len(interview["summary"]["questions"]), 3)
         resume_details = (
@@ -420,6 +424,13 @@ class ResumePracticeTests(unittest.TestCase):
                 for question in interview["summary"]["questions"]
             )
         )
+        self.assertTrue(
+            all(
+                "Data Analyst" in question["question"]
+                for question in interview["summary"]["questions"]
+            )
+        )
+        self.assertIn(b"Role: Data Analyst", interview_page.data)
         self.assertIn(b"Read Question Aloud", interview_page.data)
         self.assertIn(b"autoSpeakQuestions", interview_page.data)
 

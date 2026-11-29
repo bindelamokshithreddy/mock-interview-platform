@@ -6,7 +6,7 @@
   <div>
     <span class="eyebrow">Personalized Interview</span>
     <h1>Build an Interview from Your Resume</h1>
-    <p>Every question is based only on experience and project details found in your uploaded resume.</p>
+    <p>Questions will use experience and project details from your resume and frame them for your selected target role.</p>
   </div>
 </section>
 
@@ -28,6 +28,21 @@
         required
         aria-describedby="resume-file-hint"
       >
+    </div>
+
+    <div class="field">
+      <label for="resume-target-role">Target Job Title</label>
+      <span class="hint" id="resume-target-role-hint">Questions will connect your resume experience to this role.</span>
+      <select
+        id="resume-target-role"
+        name="role"
+        aria-describedby="resume-target-role-hint"
+        required
+      >
+        {% for role in roles %}
+          <option value="{{ role }}" {% if selected_role == role %}selected{% endif %}>{{ role }}</option>
+        {% endfor %}
+      </select>
     </div>
 
     <div class="form-row-two">
@@ -66,8 +81,8 @@
   <aside class="card info-sidebar">
     <h2>How Resume Practice Works</h2>
     <ul class="check-list">
-      <li>Each question refers to an experience or project found in the uploaded resume.</li>
-      <li>No target-role, company, or job-description questions are added.</li>
+      <li>Each question refers to an experience or project found in the uploaded resume and relates it to your selected role.</li>
+      <li>No company or job-description questions are added.</li>
       <li>Question audio uses your browser's built-in voice. The text remains visible, and you can replay it.</li>
       <li>Use a text-based PDF or DOCX; scanned image-only PDFs cannot be read.</li>
     </ul>

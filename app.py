@@ -193,7 +193,14 @@ def resume_practice() -> Any:
     assert user is not None
 
     if request.method == "GET":
-        return render_template("resume_setup.html")
+        selected_role = request.args.get("role", "Software Engineer")
+        if selected_role not in ROLES:
+            selected_role = "Software Engineer"
+        return render_template(
+            "resume_setup.html",
+            roles=ROLES,
+            selected_role=selected_role,
+        )
 
     resume_file = request.files.get("resume")
     if resume_file is None or not resume_file.filename:
@@ -213,9 +220,13 @@ def resume_practice() -> Any:
 
     try:
         resume_text = extract_resume_text(resume_file.filename, resume_content)
+        role = request.form.get("role", "Software Engineer")
+        if role not in ROLES:
+            role = "Software Engineer"
         questions = generate_resume_questions(
             resume_text,
             count=question_count,
+            role=role,
         )
     except ResumeDocumentError as error:
         flash(str(error), "error")
@@ -238,6 +249,7 @@ def resume_practice() -> Any:
                 json.dumps(
                     {
                         "questions": questions,
+                        "role": role,
                         "practice_focus": "Resume-based practice",
                         "resume_based": True,
                         "auto_speak_questions": auto_speak_questions,
