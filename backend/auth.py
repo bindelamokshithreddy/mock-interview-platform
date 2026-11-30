@@ -14,7 +14,12 @@ from database import DuplicateEmailError, create_user, get_user_by_email, get_us
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def register_user(full_name: str, email: str, password: str) -> tuple[bool, str, int | None]:
+def register_user(
+    full_name: str,
+    email: str,
+    password: str,
+    confirm_password: str | None = None,
+) -> tuple[bool, str, int | None]:
     """Validate and register a new user account."""
     clean_name = (full_name or "").strip()
     clean_email = (email or "").strip().lower()
@@ -25,6 +30,8 @@ def register_user(full_name: str, email: str, password: str) -> tuple[bool, str,
         return False, "Please enter a valid email address.", None
     if not password or len(password) < 6:
         return False, "Password must be at least 6 characters long.", None
+    if confirm_password is not None and password != confirm_password:
+        return False, "Passwords do not match.", None
     if get_user_by_email(clean_email):
         return False, "An account with this email already exists.", None
 

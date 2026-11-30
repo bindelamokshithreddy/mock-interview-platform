@@ -88,6 +88,32 @@
           </div>
         </div>
 
+        <div class="field">
+          <label for="reg-confirm-password">Confirm Password <span class="req-mark" aria-hidden="true">*</span></label>
+          <span id="reg-confirm-pass-hint" class="hint">Re-enter your password.</span>
+          <div class="password-row">
+            <input
+              type="password"
+              id="reg-confirm-password"
+              name="confirm_password"
+              required
+              minlength="6"
+              autocomplete="new-password"
+              aria-describedby="reg-confirm-pass-hint"
+              data-error="reg-confirm-pass-error"
+            >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm password-toggle"
+              data-target="reg-confirm-password"
+              aria-pressed="false"
+            >Show</button>
+          </div>
+          <div id="reg-confirm-pass-error" class="error-msg">
+            <span role="img" aria-label="Error">!</span> Passwords do not match.
+          </div>
+        </div>
+
         <button type="submit" class="btn btn-primary btn-block">Create Account</button>
       </form>
     {% else %}

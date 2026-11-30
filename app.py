@@ -120,8 +120,9 @@ def handle_register() -> Any:
     full_name = request.form.get("full_name", "")
     email = request.form.get("email", "")
     password = request.form.get("password", "")
+    confirm_password = request.form.get("confirm_password", "")
 
-    ok, message, user_id = register_user(full_name, email, password)
+    ok, message, user_id = register_user(full_name, email, password, confirm_password)
     if not ok or user_id is None:
         flash(message, "error")
         return redirect(url_for("auth_page", mode="register"))

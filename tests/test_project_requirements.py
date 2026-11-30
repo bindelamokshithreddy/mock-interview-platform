@@ -141,6 +141,17 @@ class AuthenticationPersistenceTests(unittest.TestCase):
             count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         self.assertEqual(count, 1)
 
+    def test_registration_rejects_password_mismatch(self):
+        created, message, _ = register_user(
+            "Test User",
+            "person@example.com",
+            "secret123",
+            "different123",
+        )
+
+        self.assertFalse(created)
+        self.assertEqual(message, "Passwords do not match.")
+
     def test_sign_out_form_post_clears_the_session(self):
         from flask import url_for
 
@@ -209,6 +220,7 @@ class AuthenticationPersistenceTests(unittest.TestCase):
                     "full_name": "Test User",
                     "email": "Person@Example.com",
                     "password": "secret123",
+                    "confirm_password": "secret123",
                 },
             )
             self.assertEqual(registration.status_code, 302)

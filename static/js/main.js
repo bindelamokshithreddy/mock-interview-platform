@@ -66,6 +66,19 @@
     });
   });
 
+  // Keep registration password confirmation in sync and report mismatches.
+  const registrationPassword = document.getElementById("reg-password");
+  const confirmPassword = document.getElementById("reg-confirm-password");
+  if (registrationPassword && confirmPassword) {
+    const syncPasswordMatch = () => {
+      const mismatch = confirmPassword.value !== registrationPassword.value;
+      confirmPassword.setCustomValidity(mismatch ? "Passwords do not match." : "");
+    };
+    registrationPassword.addEventListener("input", syncPasswordMatch);
+    confirmPassword.addEventListener("input", syncPasswordMatch);
+    syncPasswordMatch();
+  }
+
   // Synchronize aria-invalid and aria-describedby with :user-invalid after interaction
   const linkError = (el, shown) => {
     const errorId = el.dataset.error;
