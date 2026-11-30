@@ -147,3 +147,77 @@
     true
   );
 })();
+
+(() => {
+  const root = document.getElementById("chatbot");
+  if (!root) return;
+
+  const toggle = document.getElementById("chatbot-toggle");
+  const panel = document.getElementById("chatbot-panel");
+  const closeButton = document.getElementById("chatbot-close");
+  const form = document.getElementById("chatbot-form");
+  const input = document.getElementById("chatbot-input");
+  const messages = document.getElementById("chatbot-messages");
+  const suggestions = document.getElementById("chatbot-suggestions");
+
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) input.focus();
+  };
+
+  toggle.addEventListener("click", () => setOpen(panel.hidden));
+  closeButton.addEventListener("click", () => {
+    setOpen(false);
+    toggle.focus();
+  });
+
+  const addMessage = (text, sender) => {
+    const bubble = document.createElement("div");
+    bubble.className = `chatbot-message ${sender}`;
+    bubble.textContent = text;
+    messages.appendChild(bubble);
+    messages.scrollTop = messages.scrollHeight;
+  };
+
+  const renderSuggestions = (items) => {
+    suggestions.innerHTML = "";
+    items.forEach((question) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.question = question;
+      button.textContent = question;
+      suggestions.appendChild(button);
+    });
+  };
+
+  const ask = async (question) => {
+    addMessage(question, "user");
+    input.value = "";
+
+    try {
+      const response = await fetch("/api/chatbot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: question }),
+      });
+      if (!response.ok) throw new Error("Chatbot request failed");
+      const data = await response.json();
+      addMessage(data.answer, "bot");
+      if (Array.isArray(data.suggestions)) renderSuggestions(data.suggestions);
+    } catch {
+      addMessage("The help service is unavailable right now. Please try again shortly.", "bot");
+    }
+  };
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (question) ask(question);
+  });
+
+  suggestions.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-question]");
+    if (button) ask(button.dataset.question);
+  });
+})();

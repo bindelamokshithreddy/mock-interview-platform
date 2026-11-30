@@ -91,6 +91,38 @@
     </div>
   </footer>
 
+  <aside class="chatbot" id="chatbot" aria-label="Platform help chatbot">
+    <button class="chatbot-toggle" id="chatbot-toggle" type="button" aria-expanded="false" aria-controls="chatbot-panel">
+      <span class="chatbot-toggle-icon" aria-hidden="true">?</span>
+      <span>Help</span>
+    </button>
+    <section class="chatbot-panel" id="chatbot-panel" hidden aria-labelledby="chatbot-title">
+      <header class="chatbot-header">
+        <div>
+          <p class="chatbot-eyebrow">MockInterview</p>
+          <h2 id="chatbot-title">How can we help?</h2>
+        </div>
+        <button class="chatbot-close" id="chatbot-close" type="button" aria-label="Close chatbot">&times;</button>
+      </header>
+      <div class="chatbot-messages" id="chatbot-messages" role="log" aria-live="polite">
+        <div class="chatbot-message bot">
+          Hi! Choose a question below or ask about the platform.
+        </div>
+      </div>
+      <div class="chatbot-suggestions" id="chatbot-suggestions" aria-label="Suggested questions">
+        <button type="button" data-question="How do I start an interview?">Start an interview</button>
+        <button type="button" data-question="How do I create or sign in to an account?">Create or sign in</button>
+        <button type="button" data-question="How does resume practice work?">Resume practice</button>
+        <button type="button" data-question="Where can I see interview feedback?">View feedback</button>
+      </div>
+      <form class="chatbot-form" id="chatbot-form">
+        <label class="visually-hidden" for="chatbot-input">Type your question</label>
+        <input id="chatbot-input" name="message" type="text" maxlength="300" autocomplete="off" placeholder="Ask a question..." required>
+        <button type="submit">Send</button>
+      </form>
+    </section>
+  </aside>
+
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>

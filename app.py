@@ -613,5 +613,75 @@ def health_check() -> Any:
     return jsonify({"status": "ok", "nonverbal_engine": nv_analyzer.engine_name})
 
 
+CHATBOT_FAQS = [
+    {
+        "question": "How do I start an interview?",
+        "answer": "Sign in, open New Interview, choose a role and category, review the setup, then select Start Interview.",
+        "keywords": ["start", "begin", "new interview", "practice", "setup"],
+    },
+    {
+        "question": "How do I create or sign in to an account?",
+        "answer": "Use Get Started to register with your name, email, and password. Use Sign In to return to an existing account.",
+        "keywords": ["account", "login", "sign in", "register", "password", "email"],
+    },
+    {
+        "question": "How does resume practice work?",
+        "answer": "Open Resume Practice, upload your PDF or text resume, and generate role-focused interview questions.",
+        "keywords": ["resume", "cv", "pdf", "resume practice", "upload"],
+    },
+    {
+        "question": "Does the app record or store my camera?",
+        "answer": "The camera is used for real-time non-verbal estimates only. Review the on-screen privacy notice; video is not shown as stored media.",
+        "keywords": ["camera", "video", "privacy", "record", "mic", "microphone"],
+    },
+    {
+        "question": "Where can I see interview feedback?",
+        "answer": "After completing an interview, open the report to review scores, answers, and improvement feedback. Older sessions are available under Interview History.",
+        "keywords": ["report", "feedback", "score", "history", "result", "answer"],
+    },
+    {
+        "question": "What should I do if my camera or microphone is blocked?",
+        "answer": "Allow camera and microphone permissions for this website in your browser, then reload the interview page.",
+        "keywords": ["blocked", "permission", "camera", "microphone", "mic", "not working"],
+    },
+]
+
+
+@app.route("/api/chatbot", methods=["POST"])
+def chatbot_reply() -> Any:
+    """Return a helpful FAQ response based on the visitor's question."""
+    data = request.get_json(silent=True) or {}
+    message = str(data.get("message", "")).strip().lower()
+    if not message:
+        return jsonify({
+            "answer": "Ask me about starting an interview, accounts, resume practice, camera permissions, or reports.",
+            "suggestions": [item["question"] for item in CHATBOT_FAQS[:4]],
+        })
+
+    best_match = None
+    best_score = 0
+    for item in CHATBOT_FAQS:
+        searchable = f"{item['question']} {' '.join(item['keywords'])}".lower()
+        score = sum(1 for keyword in item["keywords"] if keyword in message)
+        if score > best_score and score > 0:
+            best_score = score
+            best_match = item
+
+    if best_match:
+        return jsonify({
+            "answer": best_match["answer"],
+            "suggestions": [
+                item["question"]
+                for item in CHATBOT_FAQS
+                if item is not best_match
+            ][:3],
+        })
+
+    return jsonify({
+        "answer": "I can help with this platform's interview setup, account access, resume practice, camera permissions, and reports.",
+        "suggestions": [item["question"] for item in CHATBOT_FAQS[:4]],
+    })
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
