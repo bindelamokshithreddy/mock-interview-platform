@@ -18,6 +18,7 @@ from flask import (
     url_for,
 )
 from werkzeug.exceptions import RequestEntityTooLarge
+from dotenv import load_dotenv
 
 from backend.auth import (
     authenticate_user,
@@ -48,6 +49,7 @@ from database import (
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 PRACTICE_FOCUSES = {
     "Build your baseline",
     "Answer clarity",
