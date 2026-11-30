@@ -76,11 +76,11 @@
   let frameSampleInterval = null;
   let frameAnalysisInFlight = false;
   let frameAnalysisPending = false;
-  const attentionWarningSamples = 2;
+  const attentionWarningSamples = 3;
   let offCameraSamples = 0;
   const captureCanvas = document.createElement("canvas");
-  captureCanvas.width = 320;
-  captureCanvas.height = 240;
+  captureCanvas.width = 480;
+  captureCanvas.height = 360;
 
   function showAlert(message, variant = "info") {
     alertEl.hidden = false;
@@ -108,7 +108,7 @@
     offCameraSamples = Math.min(offCameraSamples + 1, attentionWarningSamples);
     if (offCameraSamples >= attentionWarningSamples && attentionWarningEl.hidden) {
       attentionWarningEl.textContent =
-        "Your face is not fully inside the frame. Move back so your whole face is visible.";
+        "We can't detect your face right now. Check the lighting and camera view; detection can miss a visible face.";
       attentionWarningEl.hidden = false;
     }
   }
@@ -324,7 +324,7 @@
     const videoWidth = webcamVideo.videoWidth;
     const videoHeight = webcamVideo.videoHeight;
     if (videoWidth > 0 && videoHeight > 0) {
-      const scale = Math.min(1, 320 / videoWidth, 240 / videoHeight);
+      const scale = Math.min(1, 480 / videoWidth, 360 / videoHeight);
       captureCanvas.width = Math.round(videoWidth * scale);
       captureCanvas.height = Math.round(videoHeight * scale);
     }

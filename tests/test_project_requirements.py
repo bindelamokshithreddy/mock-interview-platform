@@ -582,8 +582,8 @@ class VerbalAnalyzerTests(unittest.TestCase):
     def test_opencv_fallback_detects_smaller_faces(self):
         class SmallFaceCascade:
             def detectMultiScale(self, image, scaleFactor, minNeighbors, minSize):
-                if minSize[0] <= 40:
-                    return np.array([[140, 80, 40, 40]])
+                if minSize[0] <= 24:
+                    return np.array([[148, 88, 24, 24]])
                 return np.empty((0, 4), dtype=int)
 
         analyzer = NonVerbalAnalyzer()

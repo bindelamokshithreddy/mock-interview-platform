@@ -81,7 +81,7 @@ class NonVerbalAnalyzer:
                 if os.path.isfile(face_model):
                     face_opts = vision.FaceDetectorOptions(
                         base_options=mp_python.BaseOptions(model_asset_path=face_model),
-                        min_detection_confidence=0.55,
+                        min_detection_confidence=0.4,
                     )
                     self._tasks_face = vision.FaceDetector.create_from_options(face_opts)
 
@@ -104,7 +104,7 @@ class NonVerbalAnalyzer:
         if mp is not None and hasattr(mp, "solutions"):
             try:
                 self._mp_face = mp.solutions.face_detection.FaceDetection(
-                    model_selection=0, min_detection_confidence=0.55
+                    model_selection=0, min_detection_confidence=0.4
                 )
                 self._mp_pose = mp.solutions.pose.Pose(
                     static_image_mode=True,
@@ -258,8 +258,13 @@ class NonVerbalAnalyzer:
         # C. OpenCV Haar Cascade fallback
         if not face_visible and self._face_cascade is not None:
             faces = self._face_cascade.detectMultiScale(
-                gray, scaleFactor=1.1, minNeighbors=4, minSize=(32, 32)
+                gray, scaleFactor=1.05, minNeighbors=3, minSize=(24, 24)
             )
+            if len(faces) == 0:
+                equalized = cv2.equalizeHist(gray)
+                faces = self._face_cascade.detectMultiScale(
+                    equalized, scaleFactor=1.05, minNeighbors=3, minSize=(24, 24)
+                )
             if len(faces) > 0:
                 x, y, w, h = max(faces, key=lambda b: b[2] * b[3])
                 face_box = (x, y, w, h)

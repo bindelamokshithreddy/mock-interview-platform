@@ -177,6 +177,7 @@ test("warns when face is lost and clears immediately when detected again", async
     facingCamera,
     { analyzed: true, face_visible: false },
     { analyzed: true, face_visible: false },
+    { analyzed: true, face_visible: false },
     { analyzed: true, face_visible: true, face_fully_visible: false },
     facingCamera,
   ]);
@@ -188,8 +189,11 @@ test("warns when face is lost and clears immediately when detected again", async
   assert.equal(warning.hidden, true);
 
   await harness.intervals[0]();
+  assert.equal(warning.hidden, true);
+
+  await harness.intervals[0]();
   assert.equal(warning.hidden, false);
-  assert.match(warning.textContent, /whole face is visible/i);
+  assert.match(warning.textContent, /can't detect your face/i);
 
   await harness.intervals[0]();
   assert.equal(warning.hidden, true);
@@ -206,8 +210,8 @@ test("preserves the webcam image aspect ratio for face detection", async () => {
   await waitForCameraStartup();
   await harness.timeouts[0]();
 
-  assert.equal(harness.canvas.width, 320);
-  assert.equal(harness.canvas.height, 180);
+  assert.equal(harness.canvas.width, 480);
+  assert.equal(harness.canvas.height, 270);
 });
 
 test("serializes frame analysis so stale frames cannot restore a cleared warning", async () => {
@@ -238,12 +242,19 @@ test("serializes frame analysis so stale frames cannot restore a cleared warning
   await harness.intervals[0]();
   assert.equal(pendingResponses.length, 2);
 
+  harness.intervals[0]();
   pendingResponses[1](response({ analyzed: true, face_visible: false }));
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(warning.hidden, false);
+  assert.equal(warning.hidden, true);
   assert.equal(pendingResponses.length, 3);
 
-  pendingResponses[2](response(facingCamera));
+  harness.intervals[0]();
+  pendingResponses[2](response({ analyzed: true, face_visible: false }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(warning.hidden, false);
+  assert.equal(pendingResponses.length, 4);
+
+  pendingResponses[3](response(facingCamera));
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(warning.hidden, true);
 });
