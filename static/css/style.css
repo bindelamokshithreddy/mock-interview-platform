@@ -2717,12 +2717,12 @@ thead th {
 
 .chatbot {
   position: fixed;
-  inset-inline-start: 1.25rem;
+  inset-inline-end: 1.25rem;
   inset-block-end: 1.25rem;
   z-index: 60;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 0.75rem;
 }
 
@@ -2754,7 +2754,7 @@ thead th {
 
 .chatbot-panel {
   position: absolute;
-  inset-inline-start: 0;
+  inset-inline-end: 0;
   inset-block-end: 4.1rem;
   inline-size: min(22rem, calc(100dvw - 2.5rem));
   max-block-size: min(34rem, calc(100dvh - 6.5rem));
@@ -2885,7 +2885,7 @@ thead th {
 
 @media (max-width: 600px) {
   .chatbot {
-    inset-inline-start: 0.75rem;
+    inset-inline-end: 0.75rem;
     inset-block-end: 0.75rem;
   }
 
