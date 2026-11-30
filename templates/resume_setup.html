@@ -71,6 +71,12 @@
     <div class="alert alert-info">
       The original resume is not retained by the app. Generated questions and your answers are saved with your interview report.
     </div>
+    {% if config.get('GEMINI_API_ENABLED') %}
+      <label class="remember-option" for="send-resume-to-gemini">
+        <input type="checkbox" id="send-resume-to-gemini" name="send_resume_to_gemini" value="1">
+        <span>Use Gemini for questions (the extracted resume text will be sent to Google to generate them).</span>
+      </label>
+    {% endif %}
 
     <div class="form-actions">
       <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>

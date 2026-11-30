@@ -5,6 +5,10 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+# Keep dotenv-backed production settings from sending tests to live services.
+os.environ["DATABASE_URL"] = ""
+os.environ["GEMINI_API_KEY"] = ""
+
 import numpy as np
 
 from backend.auth import authenticate_user, register_user

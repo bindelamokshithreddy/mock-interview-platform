@@ -9,7 +9,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
 1. **User Authentication & Profile (`backend/auth.py`, `database.py`)**
    - Student registration and login with salted password hashing (`werkzeug.security`) stored in PostgreSQL when `DATABASE_URL` is configured, or SQLite for local development. Login can optionally keep the signed-in session active for 30 days without storing the password.
 2. **Interview Setup (`backend/questions.py`)**
-   - Choose **HR Interview**, **Technical Interview**, or **General Interview**, configure 3–5 questions, and select Live or Demo mode.
+   - Choose **HR Interview**, **Technical Interview**, or **General Interview**, configure 3–5 questions, and select Live or Demo mode. When `GEMINI_API_KEY` is configured, Gemini generates role-focused questions; the curated local question bank remains the fallback.
 3. **Mock Interview Room (`templates/interview.html`, `static/js/interview.js`)**
    - Displays one question at a time with guidance tips and an answer timer.
    - Automatically reads each question aloud using browser speech; the interview room button can replay it.
@@ -26,7 +26,7 @@ A local web application built with **Python Flask**, **SQLite**, **HTML/CSS/Java
    - Displays overall, verbal, and non-verbal scores, strengths, areas for improvement, personalized suggestions, per-question breakdowns, and Chart.js progress graphs.
    - Dashboard includes average, best, and latest overall scores, completed interview history, and an adaptive practice recommendation with skill trends. The Interview History page lists all sessions and links to each completed feedback report.
 7. **Resume-based Practice (`templates/resume_setup.html`, `backend/resume_interviewer.py`)**
-   - Choose a target role and upload a PDF, DOCX, or TXT resume to generate role-framed questions using experience and project details extracted from it, with optional browser voice playback. The original resume file is not saved.
+   - Choose a target role and upload a PDF, DOCX, or TXT resume to generate role-framed questions using experience and project details extracted from it, with optional browser voice playback. The original resume file is not saved. Resume text is only sent to Google Gemini if the user explicitly selects the opt-in checkbox.
 
 ## Architecture & Data
 
@@ -126,3 +126,12 @@ The Render Blueprint keeps the web service on its free plan and supports a hoste
 - **Camera enabled but no preview:** Allow camera access when a Live interview begins, close other apps using the camera, and switch between Demo and Live Mode to retry. The interview room waits for a video frame before showing the camera as active and reports playback failures.
 - **No camera feedback:** Live Mode requests camera access when the interview begins; use Demo Mode to practice without a webcam. The app reports visible framing/posture indicators only and does not infer precise eye gaze, emotion, or confidence.
 - **Dashboard chart is missing:** Confirm the local Chart.js asset loads. Numeric scores and interview history remain available if the chart cannot render.
+
+### Enabling Gemini question generation
+
+1. Create a Gemini API key in Google AI Studio.
+2. Add `GEMINI_API_KEY` as a secret environment variable in the Render service (or in the local `.env` file). Never commit or share the key.
+3. Optionally set `GEMINI_MODEL`; the default is `gemini-3.8-flash`.
+4. Restart or redeploy the service. If Gemini is unavailable, the app logs the failure and uses its local question generator.
+
+Resume text is not sent to Gemini unless the user opts in on the resume practice form.

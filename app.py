@@ -28,12 +28,12 @@ from backend.auth import (
 )
 from backend.nonverbal_analyzer import DISCLAIMER as NONVERBAL_DISCLAIMER
 from backend.nonverbal_analyzer import aggregate_nonverbal_metrics, analyzer as nv_analyzer
-from backend.questions import CATEGORIES, ROLES, generate_questions
+from backend.question_generation import generate_interview_questions
+from backend.questions import CATEGORIES, ROLES
 from backend.resume_interviewer import (
     MAX_RESUME_BYTES,
     ResumeDocumentError,
     extract_resume_text,
-    generate_resume_questions,
 )
 from backend.verbal_analyzer import analyze_verbal_answer
 from database import (
@@ -68,6 +68,7 @@ app = Flask(
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32)
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["MAX_CONTENT_LENGTH"] = MAX_RESUME_BYTES + 256 * 1024
+app.config["GEMINI_API_ENABLED"] = bool(os.environ.get("GEMINI_API_KEY", "").strip())
 
 # Ensure uploads/models directories and SQLite database exist automatically.
 os.makedirs(os.path.join(BASE_DIR, "uploads"), exist_ok=True)
@@ -226,14 +227,22 @@ def resume_practice() -> Any:
         role = request.form.get("role", "Software Engineer")
         if role not in ROLES:
             role = "Software Engineer"
-        questions = generate_resume_questions(
-            resume_text,
+        questions, question_source, gemini_failed = generate_interview_questions(
+            category="Resume-Based Interview",
             count=question_count,
             role=role,
+            practice_focus="Resume-based practice",
+            resume_text=resume_text,
+            allow_resume_with_gemini=request.form.get("send_resume_to_gemini") == "1",
         )
     except ResumeDocumentError as error:
         flash(str(error), "error")
         return redirect(url_for("resume_practice"))
+    if gemini_failed:
+        flash(
+            "Gemini is unavailable right now, so built-in resume questions were used.",
+            "info",
+        )
 
     mode = request.form.get("mode", "Live")
     if mode not in ("Live", "Demo"):
@@ -255,6 +264,7 @@ def resume_practice() -> Any:
                         "role": role,
                         "practice_focus": "Resume-based practice",
                         "resume_based": True,
+                        "question_source": question_source,
                         "auto_speak_questions": auto_speak_questions,
                     }
                 ),
@@ -291,7 +301,17 @@ def setup_page() -> Any:
         if mode not in ("Live", "Demo"):
             mode = "Live"
 
-        questions = generate_questions(category, question_count, role=role)
+        questions, question_source, gemini_failed = generate_interview_questions(
+            category=category,
+            count=question_count,
+            role=role,
+            practice_focus=practice_focus,
+        )
+        if gemini_failed:
+            flash(
+                "Gemini is unavailable right now, so built-in interview questions were used.",
+                "info",
+            )
         interview_id = create_interview(
             user_id=user["id"],
             category=category,
@@ -307,6 +327,7 @@ def setup_page() -> Any:
                             "questions": questions,
                             "role": role,
                             "practice_focus": practice_focus,
+                            "question_source": question_source,
                             "auto_speak_questions": True,
                         }
                     ),
